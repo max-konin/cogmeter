@@ -1,0 +1,4 @@
+# Pinned so that rustfmt and clippy give the same result on every machine and in CI.
+[toolchain]
+channel = "1.91.1"
+components = ["rustfmt", "clippy"]

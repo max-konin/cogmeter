@@ -1,0 +1,21 @@
+#!/bin/sh
+# Format the staged Rust files and lint. Tests run on push.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# Nothing Rust-related staged: nothing to do.
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -Eq '\.rs$|(^|/)Cargo\.(toml|lock)$|^(rustfmt|clippy|rust-toolchain)\.toml$'; then
+  exit 0
+fi
+
+# Formatting rewrites whole files, so a file staged in part would get its
+# unstaged half committed too.
+status="$(git status --porcelain=v1)"
+if printf '%s\n' "$status" | grep -Eq '^[^ ?][^ ]'; then
+  printf '%s\n' "ERROR: staged files also have unstaged changes" >&2
+  exit 1
+fi
+
+cargo fmt --all
+git update-index --again
+cargo clippy --workspace --all-targets --locked -- -D warnings

@@ -1,0 +1,35 @@
+# cogmeter policy. Copy to `cogmeter.toml` in the root of the repo you score.
+# Every key is optional. Numbers and flags below are the defaults; the lists are empty by
+# default and are filled here as an example.
+
+# Top-level keys must stay above the first [table].
+# Calls on these receivers (logger.info(...), metrics.inc(...)) are not counted.
+side_effect_receivers = ["logger", "log", "console", "metric", "metrics", "tracer", "span", "tracker", "telemetry"]
+
+[weights]
+branch = 1        # if, ternary, switch, case
+loop = 1          # for, for-in, for-of, while, do
+exception = 1     # try, catch, throw
+suspend = 1       # await, yield
+logical = 1       # && || ??
+assignment = 1    # = += -= *= /= ++ --
+call = 1          # function call; set 0 (or 0.2) to stop punishing long linear code
+return_value = 1  # return <expr>
+declarative = 1   # a whole top-level declarative initializer (schema, config object…)
+
+[nesting]
+# Categories whose weight is multiplied by (1 + depth).
+multiply = ["branch", "loop", "exception", "suspend", "logical", "assignment", "call", "return_value", "declarative"]
+# Callbacks of map/filter/reduce/forEach… add a nesting level.
+hof_callbacks = true
+
+[thresholds]
+verdict = [100, 300, 450]  # upper bounds of S, M, L; above the last is XL
+hotspot = 60               # a function is a hotspot when its score or delta reaches this
+
+# Path-based risk tags: a matching file gets the tag and `weight` is added to its review
+# priority. None by default. ignore_case defaults to true.
+# [[risk]]
+# tag = "auth"
+# weight = 0.5
+# pattern = "(^|/)auth|permission|oauth"
