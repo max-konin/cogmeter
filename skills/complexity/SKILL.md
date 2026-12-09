@@ -15,7 +15,7 @@ The user (or you, earlier in this session) wrote code. You measure how much cogn
 
 ## Paths
 
-- cogmeter: `<cogmeter>` is the checkout of the cogmeter repository; the scripts are in `<cogmeter>/ts/src/`. If `<cogmeter>/ts/node_modules` is missing, run `pnpm -C <cogmeter>/ts install --ignore-workspace` once.
+- cogmeter: the `cogmeter` binary on `PATH`. If it is missing, stop and tell the user to run `cargo install --path crates/cogmeter` in a checkout of the cogmeter repository.
 - Repo: the current directory. Do not change directory. Run `git rev-parse --show-toplevel` and `git rev-parse --absolute-git-dir` first and put the printed paths into the commands below literally.
 - Policy: `cogmeter.toml` in the root of the repo, when present, sets the weights and thresholds. Do not create or edit it here.
 
@@ -23,7 +23,7 @@ The user (or you, earlier in this session) wrote code. You measure how much cogn
 
 ### 1. Snapshot the working tree
 
-The script reads files with `git show <ref>:<path>`, so it needs a commit. Build one from the working tree without touching the index or HEAD:
+cogmeter reads files with `git show <ref>:<path>`, so it needs a commit. Build one from the working tree without touching the index or HEAD:
 
 ```bash
 git fetch origin main --quiet
@@ -39,7 +39,7 @@ rm -f <git-dir>/complexity-index
 ### 2. Score
 
 ```bash
-node <cogmeter>/ts/src/diff-complexity.mts origin/main <snapshot-sha> --repo-root <toplevel>
+cogmeter diff origin/main <snapshot-sha> --repo-root <toplevel>
 ```
 
 Read the hidden `<!--SIGNALS {json} -->` block: `totals` (`diffNested`, `impact`, verdicts), `files[].topFns[]` (`delta`, `headNested`), `files[].readability` (`peak`, `anonShare`), `riskFlags.hotspots[]` (functions whose score or delta reaches the hotspot threshold of the policy). Links are null without a pull request; use `path:line` instead.

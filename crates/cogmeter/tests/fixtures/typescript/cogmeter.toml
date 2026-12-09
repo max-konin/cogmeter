@@ -1,0 +1,12 @@
+# The policy the diff report of these fixtures runs under.
+exclude = ['/__snapshots__/', '/migrations/', '/generated/']
+
+[[risk]]
+tag = "money"
+weight = 0.5
+pattern = "café"
+
+[[risk]]
+tag = "core"
+weight = 0.25
+pattern = "heavy"

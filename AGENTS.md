@@ -1,9 +1,8 @@
 # AGENTS.md
 
 cogmeter scores how much cognitive complexity a code change adds, per function, with a
-configurable policy. `ts/` is the working reference implementation for TypeScript. The
-Rust crate is where the multi-language version will be built; today it only reads the
-policy file.
+configurable policy. It is a Rust crate on tree-sitter; TypeScript only so far
+(`.ts`, `.tsx`, `.mts`, `.cts`).
 
 Read `PDR.md` before design work: the problem, the metric model and how it differs from
 Sonar, the target architecture, the plan and the open questions. It is intent, not a
@@ -20,11 +19,8 @@ description of what exists.
   clippy; `pre-push` runs `scripts/check.sh`. Do not bypass them with `--no-verify`.
 - The toolchain is pinned in `rust-toolchain.toml`, so rustfmt and clippy agree everywhere.
   Bump it on purpose, in its own change: a new clippy brings new lints.
-- `ts/` is temporary (see Scope) and has no lint or typecheck. When you change it, run
-  `pnpm -C ts test`; install with `pnpm -C ts install --ignore-workspace`. Node 24 runs
-  `.mts` directly.
-- Score a diff: `node ts/src/diff-complexity.mts <base> <head> --repo-root <repo> [--config <toml>]`.
-- Compare policies on one diff: `node ts/src/compare-policies.mts <repo> <base> <head> [policy.toml ...]`.
+- Score a diff: `cargo run -- diff <base> <head> --repo-root <repo> [--config <toml>]`.
+  Also `repo`, `files`, `compare`, `config`; see `cargo run -- --help`.
 
 ## Rust style
 
@@ -43,11 +39,41 @@ defaults; `[workspace.lints]` in `Cargo.toml` turns on clippy `all` and `pedanti
 - **Types** derive `Debug` always, and `Clone`, `PartialEq`, `Eq`, `Hash`, `Default` when they
   make sense. Prefer a newtype or an enum to a bare `bool` or `String` argument.
 - **Visibility:** private by default; `pub` only for what the binary or another crate uses.
+  Items shared between modules of the crate are `pub(crate)`.
+- **Modules:** a module with submodules is `foo.rs` next to a `foo/` folder, not
+  `foo/mod.rs` (the Rust 2018 layout).
+- **Blank lines separate the steps of a function:** one between a group of `let`
+  and the code that uses it, one before and after an `if`/`for`/`match` block, one
+  before the value a function returns. A `let mut x` and the calls that fill `x` stay
+  together. Bodies of two or three lines stay tight. rustfmt keeps these lines but
+  does not add them.
 - **Take borrowed, return owned:** `&str` and `&[T]` in parameters, not `&String` or `&Vec<T>`.
 - **Dependencies:** add one only for work that is not a few lines of std; name the reason in
   the change. Prefer crates the ecosystem already converged on.
-- **Tests** sit next to the code in `#[cfg(test)] mod tests`; tests that drive the binary go
-  to `crates/cogmeter/tests/`. Test behaviour through the public function, not internals.
+- **Tests:** unit tests sit next to the code in `#[cfg(test)] mod tests` — the policy
+  is tested on `Config::score`, not through a parsed file. `crates/cogmeter/tests/`
+  holds only end-to-end tests. Test behaviour through the public function, not internals.
+- **Each language is tested end to end through the binary.** A language is a folder
+  `tests/fixtures/<language>/`: `base/` and `head/` are two versions of a small repo,
+  `cogmeter.toml` is its policy, `light.toml` a second policy for `compare`, and
+  `expected/` holds what each command prints (`diff.md`, `repo.txt`, `files.txt`,
+  `compare.txt`, `config.toml`, …). `tests/e2e.rs` builds a git repo from each folder,
+  runs the `cogmeter` binary and compares. A new case is a new file in `head/src/` (and
+  in `base/src/` when the case is a change); no Rust needed. After a change that is
+  meant to move an output, write the files again with
+  `COGMETER_BLESS=1 cargo test --test e2e` and read the diff of `expected/` as you
+  would read code — a blessed number is only as right as that reading.
+- **Coverage:** `cargo llvm-cov --workspace --show-missing-lines` (needs
+  `cargo install cargo-llvm-cov`). Lines are covered at 98%; keep it there. A branch
+  of the report is covered by a fixture that reaches it, not by a unit test of the
+  renderer.
+- **The report shows a file's total and its three heaviest functions**, not every
+  function. What it cannot show — the qualified name of each function, the line a
+  function starts on, what a policy key changes — is a unit test in the adapter
+  (`score/language/<name>.rs`).
+- **Source code in tests is a fixture file**, not a string in Rust: a real source file
+  under `tests/fixtures/typescript/`, readable and highlighted in an editor. A unit
+  test reads it with `include_str!`.
 
 Sources, for questions the list does not answer:
 [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html),
@@ -57,29 +83,58 @@ Sources, for questions the list does not answer:
 
 ## Layout
 
-- `ts/src/lib.mts` — the scoring: node → category → weight × depth, per file and per function.
-- `ts/src/config.mts` — the policy: defaults, TOML loading, strict validation.
-- `ts/src/diff-complexity.mts` — the diff report (markdown + hidden `<!--SIGNALS {json} -->`).
-- `ts/src/repo-complexity.mts`, `counter.mts`, `compare-policies.mts` — small CLIs over the lib.
-- `crates/cogmeter/src/lib.rs` — the library; `config.rs` is the same policy in Rust.
-  `main.rs` is the thin `cogmeter` binary.
-- `scripts/check.sh`, `.githooks/` — checks and git hooks.
+- `crates/cogmeter/src/score/` — the scoring. `language.rs` is the `Language` trait (what
+  counts, what nests, what is a function and its name) and asks each adapter whether
+  a file is its own; `language/<name>.rs` are the adapters; `walk.rs` scores a file or each
+  function the same way for every language. An adapter describes syntax and never gets
+  the policy: `side_effect_receivers` and `hof_callbacks` are applied in `language.rs`,
+  once for all languages.
+- `crates/cogmeter/src/report/` — the reports: `diff.rs` drives the diff report
+  (markdown + hidden `<!--SIGNALS {json} -->`), `file.rs` scores one changed file,
+  `signals.rs` builds the JSON, `git.rs` calls git, `format.rs` prints numbers,
+  `repo.rs` and `compare.rs` the other commands. The shape of the markdown is the
+  template `diff.md.jinja` (minijinja, built into the binary); `markdown.rs` only
+  prepares its cells. Change the wording or the order of sections in the template,
+  not in Rust.
+- `crates/cogmeter/src/config.rs` — the policy: defaults, TOML loading, strict validation.
+  What depends on a repo's conventions is a policy key: `exclude` (paths never
+  scored) and `tests` (what a test file is, and which source it covers).
+  `main.rs` — the thin `cogmeter` binary.
+- `scripts/check.sh`, `.githooks/` — checks, git hooks.
 - `cogmeter.example.toml` — every policy key with its default value.
 - `skills/` — skills shipped to users of the tool. `.agents/skills/` — skills for working
   on this repo. They are different things; do not mix them.
+
+## Adding a language
+
+1. Add the tree-sitter grammar crate (one dependency, named in the change).
+2. `score/language/<name>.rs`: implement `Language`; map the grammar's node kinds to the
+   categories of `PDR.md`. Give it a `for_path` that knows its file names and call it from `language::for_path`. Give the
+   policy what it needs: `call_receiver` (the `logger` of a logging call in that
+   language) and `Depth::DeeperInCallbacks` for the arguments of its `map`/`each`.
+   Unit-test both in the adapter, as `typescript.rs` does.
+3. `tests/fixtures/<name>/`: `head/src/` with files that cover every category, nesting
+   and the naming of functions (methods, closures, nested); `base/src/` with the old
+   version of the files that show a change; `cogmeter.toml` and `light.toml`. Write
+   `expected/` with
+   `COGMETER_BLESS=1 cargo test --test e2e`. Fixtures call names they never
+   declare: turn off the editor's checks for them where the language allows
+   (`// @ts-nocheck` on the first line of TS).
+4. Check that the default `tests` pattern of the policy matches the test files of that
+   language; widen it if not (in `config.rs` and `cogmeter.example.toml`).
 
 ## Rules that are easy to break
 
 - **Defaults are a contract.** Thresholds and other people's reports depend on them.
   Changing a default weight, category or threshold is a breaking change; say so, do not
   slip it into a refactor.
-- **Three copies of the defaults must agree:** `DEFAULTS` in `ts/src/config.mts`,
-  `Default` impls in `crates/cogmeter/src/config.rs`, and `cogmeter.example.toml`. The
+- **Two copies of the defaults must agree:** the `Default` impls in
+  `crates/cogmeter/src/config.rs` and `cogmeter.example.toml`. The
   lists (`side_effect_receivers`, `[[risk]]`) are empty by default and filled only in the
-  example. Each implementation has a test that parses the example and compares the rest
-  with its defaults.
-  A new policy key goes into all three in the same change.
-- **Unknown policy keys are errors** in both implementations. Never make the parser lenient:
+  example. `[[verdict]]` is a list with defaults (S, M, L, XL): one `[[verdict]]` in a
+  policy replaces the whole list, it does not add to it. A test parses the example and compares the rest with the defaults.
+  A new policy key goes into both in the same change.
+- **Unknown policy keys are errors.** Never make the parser lenient:
   a typo in a weight must not silently score with the default.
 - **TOML scoping:** a top-level key written after the first `[table]` belongs to that table.
   Keep top-level keys (`side_effect_receivers`) above `[weights]` in every example.
@@ -92,18 +147,22 @@ Sources, for questions the list does not answer:
 - **Function matching is by qualified name**, and anonymous functions get `<anon>#n` by
   order. Adding one arrow shifts the rest and produces false deltas. Known weakness — do not
   build on the numbering.
-- `ts/src/diff-complexity.mts` still assumes one fixed repo layout (services, layers, spec
-  pairing, skipped paths, priority formula). Moving one of these into the policy is welcome;
-  adding more hard-coded layout is not.
+- **No repo conventions in the code.** Which paths are skipped and what a test is come
+  from the policy; what a file name means in a language (`.d.ts`) is in its adapter.
+  Do not hard-code a folder or file name of one repo. The priority formula in
+  `report/file.rs` is still fixed numbers; moving it into the policy is welcome.
+- **Out of scope: blast radius.** Who consumes a changed export, which services a change
+  reaches — that is dependency analysis, not cognitive complexity. It was removed on
+  purpose; do not add it back.
 
 ## Scope
 
-- Not implemented: scoring in Rust, languages other than TypeScript/TSX, the CLI that
-  installs skills, publishing to crates.io or npm. `PDR.md` describes intent; check the code
-  before you rely on a sentence there.
-- `ts/` is being rewritten in Rust and will be deleted. The Rust version must reproduce its
-  scores on TypeScript input; until it does, `ts/` is the oracle. Do not add features,
-  linting or tooling to `ts/` — only what calibration or the parity check needs.
+- Not implemented: languages other than TypeScript/TSX, the neutral description between
+  language and metric (PDR layer 1), the CLI that installs skills, publishing to crates.io
+  or npm. `PDR.md` describes intent; check the code before you rely on a sentence there.
+- Known parser gap: tree-sitter-typescript 0.23 does not parse `await using` (TS 5.2),
+  so such functions score a little higher; the report lists such files under "Not fully
+  parsed".
 
 ## Conventions
 

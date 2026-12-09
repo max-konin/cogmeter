@@ -3,8 +3,18 @@
 # default and are filled here as an example.
 
 # Top-level keys must stay above the first [table].
-# Calls on these receivers (logger.info(...), metrics.inc(...)) are not counted.
+# Calls on these receivers (logger.info(...), this.logger.info(...), metrics.inc(...))
+# are not counted.
 side_effect_receivers = ["logger", "log", "console", "metric", "metrics", "tracer", "span", "tracker", "telemetry"]
+
+# Paths that are never scored, as regular expressions over the path from the repo root.
+# None by default.
+exclude = ['/migrations/', '/generated/', '\.gen\.', '/__snapshots__/']
+
+# Test files: left out of a report unless --include-tests is passed. The text a pattern
+# matches is the test marker: without it, foo.spec.ts and foo_test.go give the name of
+# the source they cover, and a heavy change with no test in the same diff is flagged.
+tests = ['[._](spec|test)\b']
 
 [weights]
 branch = 1        # if, ternary, switch, case
@@ -20,12 +30,33 @@ declarative = 1   # a whole top-level declarative initializer (schema, config ob
 [nesting]
 # Categories whose weight is multiplied by (1 + depth).
 multiply = ["branch", "loop", "exception", "suspend", "logical", "assignment", "call", "return_value", "declarative"]
-# Callbacks of map/filter/reduce/forEach… add a nesting level.
+# Arguments of map/filter/reduce/forEach… sit one nesting level deeper.
 hof_callbacks = true
 
 [thresholds]
-verdict = [100, 300, 450]  # upper bounds of S, M, L; above the last is XL
-hotspot = 60               # a function is a hotspot when its score or delta reaches this
+hotspot = 60  # a function is a hotspot when its score or delta reaches this
+
+# Size verdicts for the total of a diff, smallest first: a total below `below` gets the
+# label. The last verdict has no `below` and takes the rest. Any number of verdicts, any
+# labels; `emoji` is optional. Writing one [[verdict]] replaces the whole default list.
+[[verdict]]
+label = "S"
+emoji = "🟢"
+below = 100
+
+[[verdict]]
+label = "M"
+emoji = "🟡"
+below = 300
+
+[[verdict]]
+label = "L"
+emoji = "🟠"
+below = 450
+
+[[verdict]]
+label = "XL"
+emoji = "🔴"
 
 # Path-based risk tags: a matching file gets the tag and `weight` is added to its review
 # priority. None by default. ignore_case defaults to true.

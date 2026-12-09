@@ -1,0 +1,5 @@
+25 files, 16 functions with nestedOps >= 5
+
+   98  src/heavy.ts:3  reconcile
+   73  src/grown.ts:3  total
+   18  src/control_flow.ts:2  branches

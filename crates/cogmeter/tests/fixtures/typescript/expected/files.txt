@@ -1,0 +1,174 @@
+file                | ops | nested_ops | verdict
+--------------------+-----+------------+--------
+src/a.ts            | 8   | 12         | S
+src/after_move.ts   | 5   | 7          | S
+src/basics.ts       | 8   | 14         | S
+src/broken.ts       | 0   | 0          | S
+src/chains.ts       | 19  | 30         | S
+src/component.tsx   | 4   | 7          | S
+src/control_flow.ts | 34  | 56         | S
+src/declarative.ts  | 3   | 3          | S
+src/esm.mts         | 4   | 6          | S
+src/esm.test.mts    | 4   | 6          | S
+src/grown.ts        | 21  | 73         | S
+src/heavy.ts        | 26  | 98         | S
+src/legacy.cts      | 4   | 6          | S
+src/names.ts        | 10  | 10         | S
+src/new.spec.ts     | 4   | 4          | S
+src/new.ts          | 5   | 7          | S
+src/noise.ts        | 7   | 7          | S
+src/prix-café.ts    | 3   | 4          | S
+src/quirks.ts       | 3   | 3          | S
+src/renamed.ts      | 5   | 9          | S
+src/same.ts         | 1   | 1          | S
+src/say "hi"	now.ts | 4   | 6          | S
+src/script.ts       | 37  | 145        | M
+src/untangled.ts    | 3   | 3          | S
+
+Top contributors per file:
+
+  src/a.ts
+    L8	call_expression	+2
+    L9	call_expression	+2
+    L12	call_expression	+2
+    L13	call_expression	+2
+    L3	return_statement	+1
+
+  src/after_move.ts
+    L5	return_statement	+2
+    L5	call_expression	+2
+    L4	if_statement	+1
+    L7	return_statement	+1
+    L7	call_expression	+1
+
+  src/basics.ts
+    L15	call_expression	+4
+    L15	if_statement	+3
+    L14	for_in_statement	+2
+    L5	call_expression	+1
+    L6	call_expression	+1
+
+  src/broken.ts
+    (none)
+
+  src/chains.ts
+    L18	return_statement	+3
+    L18	call_expression	+3
+    L6	call_expression	+2
+    L6	call_expression	+2
+    L10	call_expression	+2
+
+  src/component.tsx
+    L5	call_expression	+3
+    L5	ternary_expression	+2
+    L3	return_statement	+1
+    L5	call_expression	+1
+
+  src/control_flow.ts
+    L6	call_expression	+3
+    L8	call_expression	+3
+    L22	throw_statement	+3
+    L22	call_expression	+3
+    L45	call_expression	+3
+
+  src/declarative.ts
+    L5	builder-chain	+1
+    L7	call_expression	+1
+    L8	assignment_expression	+1
+
+  src/esm.mts
+    L5	return_statement	+2
+    L5	call_expression	+2
+    L4	if_statement	+1
+    L7	return_statement	+1
+
+  src/esm.test.mts
+    L5	return_statement	+2
+    L5	call_expression	+2
+    L4	if_statement	+1
+    L7	return_statement	+1
+
+  src/grown.ts
+    L15	call_expression	+7
+    L13	call_expression	+6
+    L14	if_statement	+6
+    L11	call_expression	+5
+    L12	for_in_statement	+5
+
+  src/heavy.ts
+    L15	call_expression	+7
+    L33	call_expression	+7
+    L13	call_expression	+6
+    L14	if_statement	+6
+    L31	call_expression	+6
+
+  src/legacy.cts
+    L5	return_statement	+2
+    L5	call_expression	+2
+    L4	if_statement	+1
+    L7	return_statement	+1
+
+  src/names.ts
+    L5	await_expression	+1
+    L9	call_expression	+1
+    L11	return_statement	+1
+    L11	call_expression	+1
+    L19	return_statement	+1
+
+  src/new.spec.ts
+    L2	call_expression	+1
+    L3	call_expression	+1
+    L3	call_expression	+1
+    L3	call_expression	+1
+
+  src/new.ts
+    L3	call_expression	+2
+    L3	call_expression	+2
+    L3	return_statement	+1
+    L3	call_expression	+1
+    L3	call_expression	+1
+
+  src/noise.ts
+    L6	call_expression	+1
+    L7	await_expression	+1
+    L8	await_expression	+1
+    L10	call_expression	+1
+    L16	call_expression	+1
+
+  src/prix-café.ts
+    L4	return_statement	+2
+    L3	if_statement	+1
+    L6	return_statement	+1
+
+  src/quirks.ts
+    L5	builder-chain	+1
+    L8	builder-chain	+1
+    L11	builder-chain	+1
+
+  src/renamed.ts
+    L5	call_expression	+3
+    L4	if_statement	+2
+    L11	call_expression	+2
+    L3	for_in_statement	+1
+    L11	if_statement	+1
+
+  src/same.ts
+    L3	return_statement	+1
+
+  src/say "hi"	now.ts
+    L4	call_expression	+2
+    L4	call_expression	+2
+    L4	return_statement	+1
+    L4	ternary_expression	+1
+
+  src/script.ts
+    L15	call_expression	+7
+    L33	call_expression	+7
+    L51	call_expression	+7
+    L13	call_expression	+6
+    L14	if_statement	+6
+
+  src/untangled.ts
+    L4	return_statement	+1
+    L4	call_expression	+1
+    L4	call_expression	+1

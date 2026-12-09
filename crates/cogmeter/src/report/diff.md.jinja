@@ -1,0 +1,62 @@
+{% macro link(text, url) %}{% if url %}[`{{ text }}`]({{ url }}){% else %}`{{ text }}`{% endif %}{% endmacro %}
+{% macro rows(files) %}
+| file | status | diff nested | impact Δ | churn | peak | risk | top functions |
+|---|:---:|---:|---:|---:|:---:|---|---|
+{% for f in files %}
+| {{ link(f.name, f.link) }} | {{ f.status }} | {{ f.diff }} | {{ f.impact }} | {{ f.churn }} | {{ f.peak }} | {{ f.risk }} | {% for t in f.functions %}{{ link(t.name, t.link) }} {{ t.delta }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %} |
+{% endfor %}
+{% endmacro %}
+## Cognitive complexity
+
+| metric | total | verdict |
+|---|---:|:---:|
+| Diff complexity (literal changed lines) | {{ diff }} | {{ diff_verdict }} |
+| Function-impact Δ (touched functions, NEW − OLD) | {{ impact }} | {{ impact_verdict }} |
+
+Compared `{{ range }}` — {{ scored }} file{{ scored|plural }} scored, {{ skipped|length }} skipped.
+
+{# A review skill replaces this with its own narrative. #}
+<!--NARRATIVE-->
+
+{% if head %}
+### 📊 Files by impact
+
+{{ rows(head) }}
+{% if tail %}
+<details><summary>{{ tail|length }} lower-impact file{{ tail|length|plural }}</summary>
+
+{{ rows(tail) }}
+</details>
+
+{% endif %}
+{% endif %}
+{% if skipped %}
+<details><summary>Skipped ({{ skipped|length }})</summary>
+
+{% for file in skipped %}
+- `{{ file[0] }}` — {{ file[1] }}
+{% endfor %}
+
+</details>
+
+{% endif %}
+{% if broken %}
+### Not fully parsed ({{ broken|length }})
+
+Broken code, or syntax newer than the parser. Scored on what parsed; the numbers may be off.
+
+{% for path in broken %}
+- `{{ path }}`
+{% endfor %}
+
+{% endif %}
+{% if errors %}
+### Errors ({{ errors|length }})
+{% for file in errors %}
+- `{{ file[0] }}` — {{ file[1] }}
+{% endfor %}
+
+{% endif %}
+Thresholds: {{ thresholds }} (nested_ops, summed across files). `peak` = heaviest single function; shown only when it grew sharply (⚠️ old→new) or a new file starts heavy.
+
+<!--SIGNALS {{ signals }} -->

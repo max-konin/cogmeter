@@ -1,4 +1,3 @@
 target/
-node_modules/
 /cogmeter.toml
 .DS_Store

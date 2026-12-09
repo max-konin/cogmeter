@@ -1,0 +1,52 @@
+side_effect_receivers = []
+exclude = ["/__snapshots__/", "/migrations/", "/generated/"]
+tests = ['[._](spec|test)\b']
+
+[weights]
+branch = 1.0
+loop = 1.0
+exception = 1.0
+suspend = 1.0
+logical = 1.0
+assignment = 1.0
+call = 1.0
+return_value = 1.0
+declarative = 1.0
+
+[nesting]
+multiply = ["branch", "loop", "exception", "suspend", "logical", "assignment", "call", "return_value", "declarative"]
+hof_callbacks = true
+
+[thresholds]
+hotspot = 60.0
+
+[[verdict]]
+label = "S"
+emoji = "🟢"
+below = 100.0
+
+[[verdict]]
+label = "M"
+emoji = "🟡"
+below = 300.0
+
+[[verdict]]
+label = "L"
+emoji = "🟠"
+below = 450.0
+
+[[verdict]]
+label = "XL"
+emoji = "🔴"
+
+[[risk]]
+tag = "money"
+weight = 0.5
+pattern = "café"
+ignore_case = true
+
+[[risk]]
+tag = "core"
+weight = 0.25
+pattern = "heavy"
+ignore_case = true

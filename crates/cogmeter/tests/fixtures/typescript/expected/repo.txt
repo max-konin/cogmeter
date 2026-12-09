@@ -1,0 +1,52 @@
+23 files, 58 functions with nestedOps >= 0
+
+   98  src/heavy.ts:3  reconcile
+   73  src/grown.ts:3  total
+   18  src/control_flow.ts:2  branches
+   13  src/control_flow.ts:18  errors
+   13  src/control_flow.ts:37  loops
+   10  src/basics.ts:12  nested
+    7  src/after_move.ts:3  steady
+    7  src/control_flow.ts:28  expressions
+    6  src/esm.mts:3  fromModule
+    6  src/legacy.cts:3  fromCommon
+    6  src/renamed.ts:2  stays
+    6  src/say "hi"	now.ts:3  greet
+    5  src/a.ts:7  "a | b"
+    5  src/a.ts:11  "x --> y"
+    5  src/quirks.ts:8  pick
+    4  src/basics.ts:4  linear
+    4  src/chains.ts:24  argument
+    4  src/noise.ts:5  load
+    4  src/prix-café.ts:2  price
+    3  src/chains.ts:5  chained
+    3  src/chains.ts:9  split
+    3  src/component.tsx:5  List.<anon>
+    3  src/control_flow.ts:44  loops.<anon>
+    3  src/new.ts:2  fresh
+    3  src/noise.ts:15  run
+    3  src/renamed.ts:10  extra
+    3  src/untangled.ts:3  settle
+    2  src/a.ts:2  trimmed
+    2  src/chains.ts:15  nested
+    2  src/chains.ts:16  nested.<anon>
+    2  src/chains.ts:17  nested.<anon>.<anon>
+    2  src/component.tsx:2  List
+    2  src/names.ts:9  method
+    1  src/declarative.ts:7  <anon>
+    1  src/names.ts:4  handler
+    1  src/names.ts:18  size
+    1  src/names.ts:25  overloaded#2
+    1  src/names.ts:36  gen
+    1  src/quirks.ts:5  twice
+    1  src/quirks.ts:11  curry
+    1  src/quirks.ts:11  curry.<anon>
+    1  src/same.ts:2  same
+    0  src/broken.ts:3  if
+    0  src/chains.ts:6  chained.<anon>
+    0  src/chains.ts:6  chained.<anon>#1
+    0  src/chains.ts:10  split.<anon>
+    0  src/chains.ts:11  split.<anon>#1
+    0  src/names.ts:11  method.<anon>
+    0  src/names.ts:14  field
+    0  src/names.ts:16  constructor

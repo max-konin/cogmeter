@@ -18,18 +18,18 @@ always look at which functions enter or leave the hotspot list.
    Only the keys that differ from the defaults. All keys: `cogmeter.example.toml`.
 3. **Run the comparison** for each range:
    ```bash
-   node ts/src/compare-policies.mts <repo-root> <base-sha> <head-sha> <policy.toml> [more.toml ...]
+   cargo run --release -- compare <base-sha> <head-sha> <policy.toml> [more.toml ...] --repo-root <repo-root>
    ```
    The first row is always the built-in defaults.
 4. **Read the hotspot lists, not only the table.** For functions that entered or left the
    list, open the code and say whether a reviewer would agree. A policy that drops every
    hotspot has thresholds calibrated for other weights: propose `thresholds.hotspot` and
-   `thresholds.verdict` for it from the scores you see under that policy.
+   the `[[verdict]]` bounds for it from the scores you see under that policy.
 5. **Report** per range: the table, which functions moved in or out and whether that is
    right, and the thresholds you propose. Say how many ranges the conclusion rests on.
 
 ## Do not
 
-- Do not change `DEFAULTS`, the Rust `Default` impls or `cogmeter.example.toml` as a result
+- Do not change the `Default` impls or `cogmeter.example.toml` as a result
   of calibration unless the user asks: defaults are a contract (see `AGENTS.md`).
 - Do not write `cogmeter.toml` into the scored repo unless the user asks.

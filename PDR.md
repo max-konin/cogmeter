@@ -43,8 +43,10 @@ category can be **multiplied by depth**: `weight × (1 + nesting depth)`.
 | `return_value` | `return <expr>` |
 | `declarative` | a whole top-level declarative initializer, counted once |
 
-Depth grows inside `if`, loops, `try`, `catch`, ternary, `case`, and inside callbacks of
-`map` / `filter` / `reduce` / `forEach` and similar.
+Depth grows inside `if`, loops, `try`, `catch`, ternary, `case`, and inside the arguments
+of `map` / `filter` / `reduce` / `forEach` and similar. The receiver of such a call stays
+at the same depth: `xs.filter(f).map(g)` is a sequence and costs the same as the two calls
+on separate lines.
 
 Two noise rules:
 
@@ -77,14 +79,16 @@ policy and not a constant.
 
 - **Diff complexity** — the score of the literally changed lines.
 - **Function-impact delta** — for every function the diff touches, its score at the merge
-  base and at the head; the delta is what the change added to that function. New
-  functions count in full, deleted ones as negative.
+  base and at the head; the delta is what the change added to that function. A function is
+  touched when the diff adds, changes or only deletes a line in it. New functions count in
+  full, deleted ones as negative.
 - **Readability** per file — `peak` (the heaviest function) and `anonShare` (share of the
   score that lives in anonymous functions). A refactor that moves code into named steps
   raises the total and lowers both; that is an improvement, and the report can say so.
 - **Hotspots** — functions whose score or delta reaches `thresholds.hotspot`.
-- **Verdicts** — S / M / L / XL from `thresholds.verdict`.
-- **Review leads** — path-based risk tags, shared-package and off-task-service changes,
+- **Verdicts** — the policy's `[[verdict]]` list: any labels, each with an upper bound;
+  S / M / L / XL by default.
+- **Review leads** — path-based risk tags,
   changed files with no spec next to them. Leads, not verdicts.
 
 ## Why not Sonar
@@ -119,7 +123,7 @@ Four layers, each replaceable on its own.
    is added.
 4. **Policy** — `cogmeter.toml` in the scored repo: enabled metrics, weights, nesting
    rules, side-effect receivers, the declarative rule, thresholds, risk rules, skipped
-   paths, repo layout (services, layers, where specs live).
+   paths, what a test file is.
 
 Output stays markdown plus a machine-readable block; the JSON is an interface for skills.
 
@@ -134,9 +138,11 @@ whole repo, and `rust-code-analysis` is usable as a library.
 1. **Settle the metric in TypeScript.** Policy file with weights, nesting, thresholds —
    done. Next: calibrate weights and thresholds on real PRs; move the remaining
    hard-coded repo layout into the policy; fix anonymous-function matching.
-2. **Rust core.** Policy parsing — done. Then the neutral description, the TypeScript
-   adapter, the weighted metric, and a parity check against `ts/` on real repos.
-3. **More languages and metrics.** Python, Go, Rust first; Sonar's metric; the others.
+2. **Rust core.** Policy parsing, the TypeScript adapter, the weighted metric, the
+   reports — done; the TypeScript prototype it was checked against is deleted. Next:
+   the neutral description between adapter and metric.
+3. **More languages and metrics.** JavaScript, Rust and Ruby first, then Go and Elixir;
+   Sonar's metric; the others.
 4. **Distribution.** Crate and binary `cogmeter`; an npm package with a CLI that installs
    the agent skills; a GitHub organisation.
 

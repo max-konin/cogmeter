@@ -1,5 +1,7 @@
 //! cogmeter — configurable cognitive-complexity metrics for diffs.
 //!
-//! Scoring is not ported yet: the reference implementation lives in `ts/`.
+//! TypeScript/TSX only for now, parsed with tree-sitter.
 
 pub mod config;
+pub mod report;
+pub mod score;
