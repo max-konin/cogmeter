@@ -1,8 +1,8 @@
 # AGENTS.md
 
 cogmeter scores how much cognitive complexity a code change adds, per function, with a
-configurable policy. It is a Rust crate on tree-sitter; TypeScript only so far
-(`.ts`, `.tsx`, `.mts`, `.cts`).
+configurable policy. It is a Rust crate on tree-sitter. Languages: TypeScript
+(`.ts`, `.tsx`, `.mts`, `.cts`) and Rust (`.rs`).
 
 Read `PDR.md` before design work: the problem, the metric model and how it differs from
 Sonar, the target architecture, the plan and the open questions. It is intent, not a
@@ -47,6 +47,12 @@ defaults; `[workspace.lints]` in `Cargo.toml` turns on clippy `all` and `pedanti
   before the value a function returns. A `let mut x` and the calls that fill `x` stay
   together. Bodies of two or three lines stay tight. rustfmt keeps these lines but
   does not add them.
+- **A variable used once must earn its name.** Keep it when the name says what the
+  expression does not, when the expression has a `?`, when rustfmt would spread the
+  inlined call over many lines, or when the borrow checker needs the value to live.
+  Otherwise write the expression where it is used. A step with a meaning of its own
+  is a function (`changed_lines`), not a variable; do not make a function only to
+  hide a variable.
 - **Take borrowed, return owned:** `&str` and `&[T]` in parameters, not `&String` or `&Vec<T>`.
 - **Dependencies:** add one only for work that is not a few lines of std; name the reason in
   the change. Prefer crates the ecosystem already converged on.
@@ -72,7 +78,7 @@ defaults; `[workspace.lints]` in `Cargo.toml` turns on clippy `all` and `pedanti
   function starts on, what a policy key changes — is a unit test in the adapter
   (`score/language/<name>.rs`).
 - **Source code in tests is a fixture file**, not a string in Rust: a real source file
-  under `tests/fixtures/typescript/`, readable and highlighted in an editor. A unit
+  under `tests/fixtures/<language>/`, readable and highlighted in an editor. A unit
   test reads it with `include_str!`.
 
 Sources, for questions the list does not answer:
@@ -144,9 +150,13 @@ Sources, for questions the list does not answer:
   its own thresholds; do not "fix" a policy by touching the defaults.
 - **The SIGNALS JSON is an interface.** Skills and agents parse it. Renaming or removing a
   field breaks them; adding fields is fine.
-- **Function matching is by qualified name**, and anonymous functions get `<anon>#n` by
-  order. Adding one arrow shifts the rest and produces false deltas. Known weakness — do not
-  build on the numbering.
+- **An `else if` is not nesting.** A chain of them is counted at the depth of its first
+  `if`, whatever the tree says (`Language::is_else_if`). An `if` inside an `else { }`
+  block is nesting.
+- **Function matching is by qualified name.** A closure with no name inside a function
+  is scored as part of that function, so it needs no name. Only one at the top of a
+  file stands alone, as `<anon>#n` by order: adding one shifts the rest and produces
+  false deltas. Known weakness — do not build on the numbering.
 - **No repo conventions in the code.** Which paths are skipped and what a test is come
   from the policy; what a file name means in a language (`.d.ts`) is in its adapter.
   Do not hard-code a folder or file name of one repo. The priority formula in
@@ -157,9 +167,13 @@ Sources, for questions the list does not answer:
 
 ## Scope
 
-- Not implemented: languages other than TypeScript/TSX, the neutral description between
+- Not implemented: languages other than TypeScript and Rust, the neutral description between
   language and metric (PDR layer 1), the CLI that installs skills, publishing to crates.io
   or npm. `PDR.md` describes intent; check the code before you rely on a sentence there.
+- Rust: `?` is free; a tuple struct or enum variant (`Some(x)`) is not a call; a method
+  called with no arguments (`xs.iter()`, `s.to_owned()`) is not a call either; a macro
+  is one call and what it holds is not read; code under `#[cfg(test)]` is never
+  scored, `--include-tests` or not.
 - Known parser gap: tree-sitter-typescript 0.23 does not parse `await using` (TS 5.2),
   so such functions score a little higher; the report lists such files under "Not fully
   parsed".

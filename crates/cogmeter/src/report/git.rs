@@ -39,8 +39,11 @@ pub(crate) fn git(root: &Path, args: &[&str]) -> Result<String, String> {
         .map_err(|error| format!("git {}: {error}", args.join(" ")))?;
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("git {}: {}", args.join(" "), stderr.trim()));
+        return Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
@@ -55,6 +58,12 @@ pub(crate) struct Change {
     pub(crate) similarity: u32,
     /// The head side is a symbolic link: its content is a path, not code.
     pub(crate) symlink: bool,
+}
+
+impl Change {
+    pub(crate) fn is_added(&self) -> bool {
+        self.status == 'A'
+    }
 }
 
 /// Reads `git diff --raw -z`: a record is
@@ -81,9 +90,15 @@ pub(crate) fn parse_changes(raw: &str) -> Vec<Change> {
         });
     }
 
-    // git pairs a delete+add as a rename only above ~50% similarity, so a file
-    // that moved and grew shows as D+A and its old score would count as new.
-    // Pair such rows by basename when one file with it left and one came.
+    pair_moved(&mut changes);
+
+    changes
+}
+
+/// git pairs a delete+add as a rename only above ~50% similarity, so a file that
+/// moved and grew shows as D+A and its old score would count as new. Such rows
+/// are paired by basename when one file with it left and one came.
+fn pair_moved(changes: &mut Vec<Change>) {
     let basename = |c: &Change| c.path.rsplit('/').next().unwrap_or("").to_owned();
     let mut deleted_bases: Vec<String> = Vec::new();
 
@@ -99,12 +114,12 @@ pub(crate) fn parse_changes(raw: &str) -> Vec<Change> {
             continue;
         }
 
-        let dels: Vec<usize> = (0..changes.len())
-            .filter(|&i| changes[i].status == 'D' && basename(&changes[i]) == base)
-            .collect();
-        let adds: Vec<usize> = (0..changes.len())
-            .filter(|&i| changes[i].status == 'A' && basename(&changes[i]) == base)
-            .collect();
+        let with_status = |changes: &[Change], status: char| -> Vec<usize> {
+            (0..changes.len())
+                .filter(|&i| changes[i].status == status && basename(&changes[i]) == base)
+                .collect()
+        };
+        let (dels, adds) = (with_status(changes, 'D'), with_status(changes, 'A'));
 
         if let ([del], [add]) = (dels.as_slice(), adds.as_slice()) {
             let old_path = changes[*del].path.clone();
@@ -116,34 +131,6 @@ pub(crate) fn parse_changes(raw: &str) -> Vec<Change> {
             changes.remove(*del);
         }
     }
-
-    changes
-}
-
-/// Reads `git diff --numstat -z --no-renames`: `<added>\t<deleted>\t<path>` records.
-pub(crate) fn parse_numstat(numstat: &str) -> Vec<(String, usize, usize)> {
-    numstat
-        .split('\0')
-        .filter_map(|record| {
-            let mut parts = record.splitn(3, '\t');
-            let (a, d, p) = (parts.next()?, parts.next()?, parts.next()?);
-
-            Some((p.to_owned(), a.parse().unwrap_or(0), d.parse().unwrap_or(0)))
-        })
-        .collect()
-}
-
-pub(crate) fn churn_of_diff(diff: &str) -> (usize, usize) {
-    let added = diff
-        .lines()
-        .filter(|l| l.starts_with('+') && !l.starts_with("+++"))
-        .count();
-    let deleted = diff
-        .lines()
-        .filter(|l| l.starts_with('-') && !l.starts_with("---"))
-        .count();
-
-    (added, deleted)
 }
 
 /// The lines a `git diff --unified=0` touches on each side.

@@ -3,6 +3,7 @@
 //! for every language. Depth, weights, `#n` numbering and qualified names are
 //! shared too.
 
+mod rust;
 mod typescript;
 
 use std::{collections::HashSet, fmt};
@@ -55,12 +56,24 @@ pub(crate) trait Language: fmt::Debug + Sync {
     /// Ids of nodes that count once as `declarative` and are not walked into:
     /// top-level data such as a schema built with calls.
     fn declarative_roots(&self, root: Node<'_>, text: &str) -> HashSet<usize>;
+
+    /// Whether `node` is the `if` of an `else if`. A chain of them is read as a
+    /// list, top to bottom, so each one sits at the depth of the first `if`.
+    fn is_else_if(&self, _node: Node<'_>) -> bool {
+        false
+    }
+
+    /// Whether `node` and what is under it are left out of every score: test
+    /// code that lives in the file it tests.
+    fn is_skipped(&self, _node: Node<'_>, _text: &str) -> bool {
+        false
+    }
 }
 
 /// The adapter for a file; `None` when no language scores it. Each adapter knows
 /// its own file names.
 pub(crate) fn for_path(path: &str) -> Option<&'static dyn Language> {
-    typescript::for_path(path)
+    typescript::for_path(path).or_else(|| rust::for_path(path))
 }
 
 /// The category `node` counts as under `config`: a call on a receiver that the
@@ -78,6 +91,12 @@ pub(crate) fn counted(
             .is_some_and(|name| config.side_effect_receivers.iter().any(|r| r == name));
 
     (!is_side_effect).then_some(category)
+}
+
+/// The depth `node` is counted at, given the depth the walk reached it at: an
+/// `else if` hangs under its `if` in the tree but is read beside it.
+pub(crate) fn own_depth(language: &dyn Language, node: Node<'_>, depth: u32) -> u32 {
+    depth.saturating_sub(u32::from(language.is_else_if(node)))
 }
 
 /// The depth of the children of `node`, which sits at `depth`, under `config`.

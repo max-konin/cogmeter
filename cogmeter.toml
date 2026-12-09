@@ -1,0 +1,4 @@
+# The policy cogmeter scores its own code with.
+
+# Fixtures are inputs of the tests, not code of the project.
+exclude = ['(^|/)tests/fixtures/']

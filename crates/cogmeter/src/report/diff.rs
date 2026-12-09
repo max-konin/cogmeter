@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use super::{
     file::FileScore,
     format::{encode_uri, json_num},
-    git::{git, parse_changes, parse_numstat, Change},
+    git::{git, parse_changes, Change},
     markdown,
     signals::{file_signal, review_first, risk_flags},
 };
@@ -89,19 +89,6 @@ pub fn diff(options: &DiffOptions, config: &Config) -> Result<DiffReport, String
         .trim()
         .to_owned();
     let changes = parse_changes(&raw);
-    let churn = git(
-        root,
-        &[
-            "diff",
-            "--no-ext-diff",
-            "--numstat",
-            "-z",
-            "--no-renames",
-            &range,
-        ],
-    )
-    .map(|s| parse_numstat(&s))
-    .unwrap_or_default();
     let spec_bases: HashSet<String> = changes
         .iter()
         .filter_map(|c| config.tested_name(&c.path))
@@ -126,7 +113,7 @@ pub fn diff(options: &DiffOptions, config: &Config) -> Result<DiffReport, String
             continue;
         }
 
-        match ctx.score_file(change, &spec_bases, &churn) {
+        match ctx.score_file(change, &spec_bases) {
             Ok(file) => scored.push(file),
             Err(error) => errors.push((change.path.clone(), error)),
         }

@@ -1,12 +1,15 @@
 //! The two walks: a whole file (or its changed lines) with depth carried into
 //! nested functions, and each function on its own with depth reset at its body.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::RangeInclusive,
+};
 
 use tree_sitter::Node;
 
 use super::{
-    language::{child_depth, children, counted, walk},
+    language::{child_depth, children, counted, own_depth, walk},
     round2, Contributor, FileResult, FunctionInfo, Source,
 };
 use crate::config::{Category, Config};
@@ -55,7 +58,7 @@ impl Source {
         let mut seen = HashMap::<String, usize>::new();
 
         self.each_node(|node| {
-            if !self.language.is_function(node) {
+            if !self.is_unit(node) || self.is_skipped(node) {
                 return;
             }
 
@@ -86,9 +89,11 @@ impl Source {
         // arrow body (`x => f(x)`) does not count its top node.
         if let Some(body) = language.function_body(function) {
             walk(children(body), |node, depth| {
-                if language.is_function(node) {
+                if self.is_unit(node) {
                     return None;
                 }
+
+                let depth = own_depth(language, node, depth);
 
                 if let Some(category) = counted(language, node, text, config) {
                     total += config.score(category, depth);
@@ -101,13 +106,35 @@ impl Source {
         round2(total)
     }
 
+    /// Whether `node` is a function scored on its own. A closure with no name
+    /// inside a function is not: it is a part of that function, read with it.
+    /// At the top of a file it has no function to belong to, so it stands alone.
+    fn is_unit(&self, node: Node<'_>) -> bool {
+        let language = self.language;
+
+        if !language.is_function(node) {
+            return false;
+        }
+
+        let is_inside_a_function =
+            std::iter::successors(node.parent(), Node::parent).any(|n| language.is_function(n));
+
+        !is_inside_a_function || language.function_name(node, &self.text) != "<anon>"
+    }
+
+    /// Whether `node` sits in code the language leaves out, such as inline tests.
+    fn is_skipped(&self, node: Node<'_>) -> bool {
+        std::iter::successors(Some(node), Node::parent)
+            .any(|n| self.language.is_skipped(n, &self.text))
+    }
+
     /// The names of the enclosing functions and its own, joined with dots.
     fn qualified_name(&self, node: Node<'_>) -> String {
         let mut parts = vec![self.language.function_name(node, &self.text)];
         let mut current = node.parent();
 
         while let Some(ancestor) = current {
-            if self.language.is_function(ancestor) {
+            if self.is_unit(ancestor) {
                 parts.push(self.language.function_name(ancestor, &self.text));
             }
             current = ancestor.parent();
@@ -134,12 +161,7 @@ impl FileWalk<'_> {
         let start = node.start_position().row + 1;
 
         if self.roots.contains(&node.id()) {
-            let end = node.end_position().row + 1;
-
-            if self
-                .included
-                .is_none_or(|lines| (start..=end).any(|line| lines.contains(&line)))
-            {
+            if self.is_included(start..=node.end_position().row + 1) {
                 self.add(Category::Declarative, depth, "builder-chain", start);
             }
 
@@ -148,13 +170,25 @@ impl FileWalk<'_> {
 
         let (language, text) = (self.source.language, self.source.text.as_str());
 
+        if language.is_skipped(node, text) {
+            return None;
+        }
+
+        let depth = own_depth(language, node, depth);
+
         if let Some(category) = counted(language, node, text, self.config) {
-            if self.included.is_none_or(|lines| lines.contains(&start)) {
+            if self.is_included(start..=start) {
                 self.add(category, depth, node.kind(), start);
             }
         }
 
         Some(child_depth(language, node, text, self.config, depth))
+    }
+
+    /// Whether one of `lines` is among the lines the walk is limited to.
+    fn is_included(&self, mut lines: RangeInclusive<usize>) -> bool {
+        self.included
+            .is_none_or(|included| lines.any(|line| included.contains(&line)))
     }
 
     fn add(&mut self, category: Category, depth: u32, kind: &str, line: usize) {

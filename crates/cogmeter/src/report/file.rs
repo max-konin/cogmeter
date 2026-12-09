@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use super::{
     diff::Diff,
-    git::{churn_of_diff, git, parse_changed_lines, Change, ChangedLines},
+    git::{git, parse_changed_lines, Change, ChangedLines},
 };
 use crate::{
     config::{file_stem, RiskRule},
@@ -52,28 +52,74 @@ impl FileScore {
     }
 }
 
+/// A file with no test in the diff is flagged from this impact up.
+const UNTESTED_IMPACT: f64 = 20.0;
+/// What the flag adds to the review priority of the file.
+const UNTESTED_BONUS: f64 = 25.0;
+/// A file that adds this much impact gets `HEAVY_BONUS` on top.
+pub(crate) const HEAVY_IMPACT: f64 = 80.0;
+const HEAVY_BONUS: f64 = 20.0;
+
 impl Diff<'_> {
     pub(crate) fn score_file(
         &self,
         change: &Change,
         spec_bases: &HashSet<String>,
-        churn: &[(String, usize, usize)],
     ) -> Result<FileScore, String> {
-        let head = &self.options.head;
-        let new_source = Source::parse(&change.path, self.show(head, &change.path)?)?;
-        // Renames diff against the base-side blob so a moved file counts only its edits.
-        let diff_text = match &change.old_path {
-            Some(old) if change.status == 'R' => git(
+        let new_source = Source::parse(&change.path, self.show(&self.options.head, &change.path)?)?;
+        let lines = self.changed_lines(change)?;
+
+        // The score of the changed lines; a new file is scored whole.
+        let included = (!change.is_added()).then_some(&lines.added);
+        let diff_nested = new_source.count_file(self.config, included).nested_ops;
+
+        // Per touched function, head score minus base score.
+        let new_fns = new_source.count_functions(self.config);
+        let old_fns = self.base_functions(change);
+        let (impact, touched) = function_impact(change.is_added(), &new_fns, &old_fns, &lines);
+
+        let risk_tags: Vec<RiskRule> = self
+            .config
+            .risk_tags(&change.path)
+            .into_iter()
+            .cloned()
+            .collect();
+        let has_spec = file_stem(&change.path).is_some_and(|s| spec_bases.contains(s));
+        let no_direct_spec = !has_spec && impact >= UNTESTED_IMPACT;
+
+        Ok(FileScore {
+            path: change.path.clone(),
+            status: change.status,
+            diff_nested,
+            impact,
+            added: lines.added.len(),
+            deleted: lines.removed.len(),
+            priority: priority(diff_nested, impact, &risk_tags, no_direct_spec),
+            risk_tags,
+            no_direct_spec,
+            touched,
+            anchor_line: lines.added.iter().min().copied(),
+            old_readability: readability(&old_fns),
+            new_readability: readability(&new_fns),
+            parse_errors: new_source.has_parse_errors(),
+        })
+    }
+
+    /// The lines of the file that the diff adds and removes.
+    fn changed_lines(&self, change: &Change) -> Result<ChangedLines, String> {
+        let diff = match &change.old_path {
+            // Against the old path, so a moved file counts only its edits.
+            Some(old) => git(
                 self.root,
                 &[
                     "diff",
                     "--no-ext-diff",
                     "--unified=0",
                     &format!("{}:{old}", self.merge_base),
-                    &format!("{head}:{}", change.path),
+                    &format!("{}:{}", self.options.head, change.path),
                 ],
             )?,
-            _ => git(
+            None => git(
                 self.root,
                 &[
                     "diff",
@@ -85,135 +131,114 @@ impl Diff<'_> {
                 ],
             )?,
         };
-        let lines = parse_changed_lines(&diff_text);
-        let added_lines = &lines.added;
-        // Metric A: the score of the literally changed lines.
-        let included = (change.status != 'A').then_some(added_lines);
-        let diff_nested = new_source.count_file(self.config, included).nested_ops;
 
-        // Metric B: per touched function, head score minus base score.
-        let new_fns = new_source.count_functions(self.config);
-        let old_fns: Vec<FunctionInfo> = if change.status == 'A' {
-            Vec::new()
-        } else {
-            let base_path = change.old_path.as_deref().unwrap_or(&change.path);
+        Ok(parse_changed_lines(&diff))
+    }
 
-            // A file missing at the merge base counts as added.
-            self.show(&self.merge_base, base_path)
-                .and_then(|text| Source::parse(base_path, text))
-                .map(|source| source.count_functions(self.config))
-                .unwrap_or_default()
-        };
-        let (impact, touched) = function_impact(change.status == 'A', &new_fns, &old_fns, &lines);
+    /// The functions of the file at the merge base; none for an added file, or
+    /// for one that is missing there.
+    fn base_functions(&self, change: &Change) -> Vec<FunctionInfo> {
+        if change.is_added() {
+            return Vec::new();
+        }
 
-        let risk_tags: Vec<RiskRule> = self
-            .config
-            .risk_tags(&change.path)
-            .into_iter()
-            .cloned()
-            .collect();
-        let has_spec = file_stem(&change.path).is_some_and(|s| spec_bases.contains(s));
-        let impact = round2(impact);
-        let no_direct_spec = !has_spec && impact >= 20.0;
-        let (added, deleted) = if change.status == 'R' && change.old_path.is_some() {
-            churn_of_diff(&diff_text)
-        } else {
-            churn
-                .iter()
-                .find(|(p, _, _)| *p == change.path)
-                .map_or((0, 0), |(_, a, d)| (*a, *d))
-        };
-        let risk_mult = 1.0 + risk_tags.iter().fold(0.0, |sum, t| sum + t.weight);
-        let base = diff_nested.max(impact.abs());
-        let bonus =
-            if no_direct_spec { 25.0 } else { 0.0 } + if impact >= 80.0 { 20.0 } else { 0.0 };
-        let priority = (base * risk_mult + bonus + 0.5).floor();
+        let path = change.old_path.as_deref().unwrap_or(&change.path);
 
-        Ok(FileScore {
-            path: change.path.clone(),
-            status: change.status,
-            diff_nested,
-            impact,
-            added,
-            deleted,
-            risk_tags,
-            no_direct_spec,
-            touched,
-            priority,
-            anchor_line: lines.added.iter().min().copied(),
-            old_readability: readability(&old_fns),
-            new_readability: readability(&new_fns),
-            parse_errors: new_source.has_parse_errors(),
-        })
+        self.show(&self.merge_base, path)
+            .and_then(|text| Source::parse(path, text))
+            .map(|source| source.count_functions(self.config))
+            .unwrap_or_default()
     }
 }
 
-/// The impact of a file and its touched functions, heaviest delta first. In an
-/// added file every function is new. Otherwise a function counts when a changed
-/// line falls inside it, or when its old version lost a line (an edit that only
-/// deletes still changes the score); a function gone from head counts negative.
+/// Where a file stands in the review order: the larger of its two scores, raised
+/// by its risk tags, plus what the flags add.
+fn priority(diff_nested: f64, impact: f64, risk_tags: &[RiskRule], no_direct_spec: bool) -> f64 {
+    let risk = 1.0 + risk_tags.iter().fold(0.0, |sum, tag| sum + tag.weight);
+    let untested = if no_direct_spec { UNTESTED_BONUS } else { 0.0 };
+    let heavy = if impact >= HEAVY_IMPACT {
+        HEAVY_BONUS
+    } else {
+        0.0
+    };
+
+    (diff_nested.max(impact.abs()) * risk + untested + heavy + 0.5).floor()
+}
+
+/// The impact of a file and its touched functions, heaviest delta first.
 fn function_impact(
     is_new_file: bool,
     new_fns: &[FunctionInfo],
     old_fns: &[FunctionInfo],
     lines: &ChangedLines,
 ) -> (f64, Vec<TouchedFn>) {
+    let mut touched = changed_functions(is_new_file, new_fns, old_fns, lines);
+    touched.extend(removed_functions(new_fns, old_fns));
+
+    let impact = touched.iter().fold(0.0, |sum, t| sum + t.delta);
+
+    touched.sort_by(|a, b| b.delta.abs().total_cmp(&a.delta.abs()));
+
+    (round2(impact), touched)
+}
+
+/// The functions of head whose score moved. In an added file every function is
+/// new. Otherwise a function counts when a changed line falls inside it, or when
+/// its old version lost a line: an edit that only deletes still changes the score.
+fn changed_functions(
+    is_new_file: bool,
+    new_fns: &[FunctionInfo],
+    old_fns: &[FunctionInfo],
+    lines: &ChangedLines,
+) -> Vec<TouchedFn> {
     let first_in = |lines: &HashSet<usize>, f: &FunctionInfo| {
         (f.start_line..=f.end_line).find(|l| lines.contains(l))
     };
-    let old_fn = |name: &str| old_fns.iter().find(|o| o.qualified_name == name);
-    let mut impact = 0.0;
-    let mut touched = Vec::new();
-
-    for f in new_fns {
+    let touched = |f: &FunctionInfo| {
         let anchor = first_in(&lines.added, f);
-        let delta = if is_new_file {
-            f.nested_ops
-        } else {
-            let old = old_fn(&f.qualified_name);
-            let lost_a_line = old.is_some_and(|o| first_in(&lines.removed, o).is_some());
+        let old = old_fns
+            .iter()
+            .find(|o| o.qualified_name == f.qualified_name)
+            .filter(|_| !is_new_file);
+        let lost_a_line = old.is_some_and(|o| first_in(&lines.removed, o).is_some());
 
-            if anchor.is_none() && !lost_a_line {
-                continue;
-            }
-
-            round2(f.nested_ops - old.map_or(0.0, |o| o.nested_ops))
-        };
-
-        impact += delta;
-
-        if delta != 0.0 {
-            touched.push(TouchedFn {
-                name: f.qualified_name.clone(),
-                delta,
-                head_nested: f.nested_ops,
-                head_start: Some(f.start_line),
-                // A new file links to the function; an edit, to its first changed line.
-                anchor_line: anchor.or(is_new_file.then_some(f.start_line)),
-            });
+        if !is_new_file && anchor.is_none() && !lost_a_line {
+            return None;
         }
-    }
 
-    let deleted = old_fns
+        Some(TouchedFn {
+            name: f.qualified_name.clone(),
+            delta: round2(f.nested_ops - old.map_or(0.0, |o| o.nested_ops)),
+            head_nested: f.nested_ops,
+            head_start: Some(f.start_line),
+            // A new file links to the function; an edit, to its first changed line.
+            anchor_line: anchor.or(is_new_file.then_some(f.start_line)),
+        })
+    };
+
+    new_fns
         .iter()
-        .filter(|o| !new_fns.iter().any(|f| f.qualified_name == o.qualified_name));
+        .filter_map(touched)
+        .filter(|t| t.delta != 0.0)
+        .collect()
+}
 
-    for old in deleted {
-        impact -= old.nested_ops;
-
-        if old.nested_ops > 0.0 {
-            touched.push(TouchedFn {
-                name: old.qualified_name.clone(),
-                delta: -old.nested_ops,
-                head_nested: 0.0,
-                head_start: None,
-                anchor_line: None,
-            });
-        }
-    }
-
-    touched.sort_by(|a, b| b.delta.abs().total_cmp(&a.delta.abs()));
-    (impact, touched)
+/// A function gone from head counts negative.
+fn removed_functions<'a>(
+    new_fns: &'a [FunctionInfo],
+    old_fns: &'a [FunctionInfo],
+) -> impl Iterator<Item = TouchedFn> + 'a {
+    old_fns
+        .iter()
+        .filter(|o| o.nested_ops > 0.0)
+        .filter(|o| !new_fns.iter().any(|f| f.qualified_name == o.qualified_name))
+        .map(|old| TouchedFn {
+            name: old.qualified_name.clone(),
+            delta: -old.nested_ops,
+            head_nested: 0.0,
+            head_start: None,
+            anchor_line: None,
+        })
 }
 
 #[cfg(test)]

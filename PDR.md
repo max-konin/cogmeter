@@ -82,9 +82,10 @@ policy and not a constant.
   base and at the head; the delta is what the change added to that function. A function is
   touched when the diff adds, changes or only deletes a line in it. New functions count in
   full, deleted ones as negative.
-- **Readability** per file — `peak` (the heaviest function) and `anonShare` (share of the
-  score that lives in anonymous functions). A refactor that moves code into named steps
-  raises the total and lowers both; that is an improvement, and the report can say so.
+- **Readability** per file — `peak`, the heaviest function. A closure with no name is
+  scored as part of the function around it, so a refactor that moves callbacks into
+  named steps may raise the total and lowers `peak`; that is an improvement, and the
+  report can say so.
 - **Hotspots** — functions whose score or delta reaches `thresholds.hotspot`.
 - **Verdicts** — the policy's `[[verdict]]` list: any labels, each with an upper bound;
   S / M / L / XL by default.
@@ -116,7 +117,7 @@ Four layers, each replaceable on its own.
 2. **Metrics** as plugins over that description. Planned: the weighted nested score
    (today's), Sonar Cognitive Complexity, cyclomatic, max nesting, parameters, length.
    Standard ones can come from `rust-code-analysis` instead of being rewritten.
-   Aggregates (`peak`, `anonShare`, totals) are shared.
+   Aggregates (`peak`, totals) are shared.
 3. **Diff layer**, language-independent. Maps functions between base and head, computes
    deltas, restricts scoring to changed lines. Must match anonymous functions by parent
    and body similarity; today's order-based `<anon>#n` gives false deltas when one arrow

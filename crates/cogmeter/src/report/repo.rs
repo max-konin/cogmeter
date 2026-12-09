@@ -17,19 +17,29 @@ pub struct RepoOptions {
     pub pathspecs: Vec<String>,
 }
 
-/// The heaviest functions among the tracked files of the working tree.
-pub fn repo(root: &Path, options: &RepoOptions, config: &Config) -> Result<String, String> {
+/// The tracked files that the report scores.
+fn tracked_files(
+    root: &Path,
+    options: &RepoOptions,
+    config: &Config,
+) -> Result<Vec<String>, String> {
     let mut args = vec!["ls-files", "-z", "--"];
     args.extend(options.pathspecs.iter().map(String::as_str));
-    let listed = git(root, &args)?;
-    let files: Vec<&str> = listed
+
+    Ok(git(root, &args)?
         .split('\0')
         .filter(|p| {
             is_supported(p)
                 && !config.is_excluded(p)
                 && (options.include_tests || !config.is_test(p))
         })
-        .collect();
+        .map(str::to_owned)
+        .collect())
+}
+
+/// The heaviest functions among the tracked files of the working tree.
+pub fn repo(root: &Path, options: &RepoOptions, config: &Config) -> Result<String, String> {
+    let files = tracked_files(root, options, config)?;
     let mut rows: Vec<(f64, String, String)> = Vec::new();
 
     for rel in &files {

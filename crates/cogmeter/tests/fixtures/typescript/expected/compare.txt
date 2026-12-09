@@ -1,7 +1,7 @@
 | policy | diff | impact Δ | hotspots |
 |---|---:|---:|---:|
-| (defaults) | 482 XL | +214 M | 2 |
-| light.toml | 208 M | +92 S | 0 |
+| (defaults) | 479 XL | +232 M | 2 |
+| light.toml | 207 M | +96 S | 0 |
 
 (defaults) hotspots:
       98  src/heavy.ts  reconcile

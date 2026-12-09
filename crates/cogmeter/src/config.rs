@@ -134,9 +134,11 @@ impl Default for Config {
         Self {
             side_effect_receivers: Vec::new(),
             exclude: Vec::new(),
-            // `foo.spec.ts`, `foo.test.tsx`, `foo_test.go`, `foo_spec.rb`.
-            tests: Pattern::try_from(r"[._](spec|test)\b".to_owned())
-                .into_iter()
+            // `foo.spec.ts`, `foo.test.tsx`, `foo_test.go`, `foo_spec.rb`; and the
+            // files of a `tests` folder.
+            tests: [r"[._](spec|test)\b", "(^|/)tests/"]
+                .iter()
+                .filter_map(|pattern| Pattern::try_from((*pattern).to_owned()).ok())
                 .collect(),
             weights: Weights::default(),
             nesting: Nesting::default(),
@@ -354,33 +356,40 @@ impl Config {
                 return Err(format!("verdict[{i}].label repeats {:?}", verdict.label));
             }
 
-            match verdict.below {
-                None if i != last => {
-                    return Err(format!(
-                        "verdict[{i}].below is missing: only the last verdict has no bound"
-                    ));
-                }
-                Some(_) if i == last => {
-                    return Err(format!(
-                        "verdict[{i}].below must not be set: the last verdict takes the rest"
-                    ));
-                }
-                Some(below) => {
-                    finite(below, &format!("verdict[{i}].below"))?;
-
-                    if previous.is_some_and(|p| below <= p) {
-                        return Err(format!(
-                            "verdict[{i}].below must be above the one before it"
-                        ));
-                    }
-
-                    previous = Some(below);
-                }
-                None => {}
-            }
+            previous = checked_bound(i, verdict.below, i == last, previous)?;
         }
 
         Ok(())
+    }
+}
+
+/// The bound of verdict `i` when it is in order: every verdict but the last
+/// has one, above the `previous`. Returns the bound to compare the next with.
+fn checked_bound(
+    i: usize,
+    below: Option<f64>,
+    is_last: bool,
+    previous: Option<f64>,
+) -> Result<Option<f64>, String> {
+    match (below, is_last) {
+        (None, true) => Ok(previous),
+        (None, false) => Err(format!(
+            "verdict[{i}].below is missing: only the last verdict has no bound"
+        )),
+        (Some(_), true) => Err(format!(
+            "verdict[{i}].below must not be set: the last verdict takes the rest"
+        )),
+        (Some(below), false) => {
+            finite(below, &format!("verdict[{i}].below"))?;
+
+            if previous.is_some_and(|p| below <= p) {
+                return Err(format!(
+                    "verdict[{i}].below must be above the one before it"
+                ));
+            }
+
+            Ok(Some(below))
+        }
     }
 }
 

@@ -33,7 +33,8 @@ pub struct FileResult {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FunctionInfo {
-    /// Names of the enclosing functions joined with dots: `outer.inner`, `<anon>#1`.
+    /// Names of the enclosing functions joined with dots: `outer.inner`. A closure with no name is part
+    /// of the function around it; one at the top of a file is `<anon>`, `<anon>#1`.
     pub qualified_name: String,
     pub start_line: usize,
     pub end_line: usize,
@@ -44,8 +45,6 @@ pub struct FunctionInfo {
 pub struct Readability {
     /// Score of the heaviest function.
     pub peak: f64,
-    /// Share of the total score that lives in anonymous functions (0..1).
-    pub anon_share: f64,
 }
 
 /// Two decimals, halves rounded up (`-0.125` → `-0.12`), so sums of fractional
@@ -109,27 +108,14 @@ pub(crate) fn is_supported(path: &str) -> bool {
     language::for_path(path).is_some()
 }
 
-/// `peak` and `anon_share` over the functions that score; `None` when none does.
+/// The heaviest function among those that score; `None` when none does.
 pub fn readability(functions: &[FunctionInfo]) -> Option<Readability> {
-    let scoring: Vec<&FunctionInfo> = functions.iter().filter(|f| f.nested_ops > 0.0).collect();
-
-    if scoring.is_empty() {
-        return None;
-    }
-
-    let total = scoring.iter().fold(0.0, |sum, f| sum + f.nested_ops);
-    let peak = scoring
+    functions
         .iter()
-        .fold(f64::MIN, |max, f| max.max(f.nested_ops));
-    let anon = scoring
-        .iter()
-        .filter(|f| f.qualified_name.contains("<anon>"))
-        .fold(0.0, |sum, f| sum + f.nested_ops);
-
-    Some(Readability {
-        peak,
-        anon_share: anon / total,
-    })
+        .map(|f| f.nested_ops)
+        .filter(|score| *score > 0.0)
+        .reduce(f64::max)
+        .map(|peak| Readability { peak })
 }
 
 #[cfg(test)]

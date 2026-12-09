@@ -1,0 +1,10 @@
+| policy | diff | impact Δ | hotspots |
+|---|---:|---:|---:|
+| (defaults) | 196 M | +185 M | 1 |
+| light.toml | 66.8 S | +63.8 S | 0 |
+
+(defaults) hotspots:
+      87  src/grown.rs  total
+
+light.toml hotspots:
+  (none)

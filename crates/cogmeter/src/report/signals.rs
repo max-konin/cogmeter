@@ -5,16 +5,13 @@ use serde_json::{json, Value};
 
 use super::{
     diff::Diff,
-    file::{FileScore, TouchedFn},
+    file::{FileScore, TouchedFn, HEAVY_IMPACT},
     format::{json_num, num, signed},
 };
 use crate::score::Readability;
 
 fn readability_json(r: Option<Readability>) -> Value {
-    r.map_or(
-        Value::Null,
-        |r| json!({ "peak": json_num(r.peak), "anonShare": json_num(r.anon_share) }),
-    )
+    r.map_or(Value::Null, |r| json!({ "peak": json_num(r.peak) }))
 }
 
 fn fn_signal(ctx: &Diff<'_>, path: &str, f: &TouchedFn) -> Value {
@@ -51,48 +48,61 @@ pub(crate) fn file_signal(ctx: &Diff<'_>, f: &FileScore) -> Value {
 }
 
 pub(crate) fn review_first(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
-    let rows: Vec<Value> = scored
+    scored
         .iter()
         .filter(|f| f.priority > 0.0)
         .take(5)
         .map(|f| {
-            let mut why: Vec<String> = Vec::new();
-
-            if !f.risk_tags.is_empty() {
-                why.push(format!("{} path", f.tags().join("/")));
-            }
-
-            if f.no_direct_spec {
-                why.push("no direct spec".to_owned());
-            }
-
-            if f.impact >= 80.0 {
-                why.push(format!("impact {}", signed(f.impact)));
-            } else if f.impact <= -40.0 {
-                why.push(format!("refactor {}", signed(f.impact)));
-            } else if f.diff_nested >= 80.0 {
-                why.push(format!("diff nested {}", num(f.diff_nested)));
-            }
-
-            if f.status == 'A' {
-                why.push("new file".to_owned());
-            }
-
-            if why.is_empty() {
-                why.push(format!("diff nested {}, churn +{}/-{}", num(f.diff_nested), f.added, f.deleted));
-            }
-
             json!({
                 "path": f.path,
                 "link": ctx.blob_link(&f.path, f.anchor_line),
                 "priority": json_num(f.priority),
-                "why": why,
+                "why": reasons(f),
                 "fns": f.touched.iter().take(3).map(|t| fn_signal(ctx, &f.path, t)).collect::<Vec<_>>(),
             })
         })
-        .collect();
+        .collect()
+}
 
-    Value::Array(rows)
+/// A file that removes this much impact is a refactor worth a look.
+const BIG_REFACTOR: f64 = -40.0;
+/// Changed lines that score this much are named as a reason on their own.
+const HEAVY_DIFF: f64 = 80.0;
+
+/// Why a file is among the first to review, in words.
+fn reasons(f: &FileScore) -> Vec<String> {
+    let mut why: Vec<String> = Vec::new();
+
+    if !f.risk_tags.is_empty() {
+        why.push(format!("{} path", f.tags().join("/")));
+    }
+
+    if f.no_direct_spec {
+        why.push("no direct spec".to_owned());
+    }
+
+    if f.impact >= HEAVY_IMPACT {
+        why.push(format!("impact {}", signed(f.impact)));
+    } else if f.impact <= BIG_REFACTOR {
+        why.push(format!("refactor {}", signed(f.impact)));
+    } else if f.diff_nested >= HEAVY_DIFF {
+        why.push(format!("diff nested {}", num(f.diff_nested)));
+    }
+
+    if f.status == 'A' {
+        why.push("new file".to_owned());
+    }
+
+    if why.is_empty() {
+        why.push(format!(
+            "diff nested {}, churn +{}/-{}",
+            num(f.diff_nested),
+            f.added,
+            f.deleted
+        ));
+    }
+
+    why
 }
 
 pub(crate) fn risk_flags(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
@@ -112,7 +122,7 @@ pub(crate) fn risk_flags(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
     json!({
         "noDirectSpec": scored.iter().filter(|f| f.no_direct_spec).map(|f| f.path.clone()).collect::<Vec<_>>(),
         "pathRisk": scored.iter().filter(|f| !f.risk_tags.is_empty()).map(|f| json!({ "path": f.path, "tags": f.tags() })).collect::<Vec<_>>(),
-        "bigRefactor": scored.iter().filter(|f| f.impact <= -40.0).map(|f| json!({ "path": f.path, "delta": json_num(f.impact) })).collect::<Vec<_>>(),
+        "bigRefactor": scored.iter().filter(|f| f.impact <= BIG_REFACTOR).map(|f| json!({ "path": f.path, "delta": json_num(f.impact) })).collect::<Vec<_>>(),
         "hotspots": hotspots.iter().take(8).map(|(f, t)| json!({
             "path": f.path,
             "fn": t.name,

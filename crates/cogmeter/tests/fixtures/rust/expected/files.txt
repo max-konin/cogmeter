@@ -1,0 +1,71 @@
+file                | ops | nested_ops | verdict
+--------------------+-----+------------+--------
+src/basics.rs       | 10  | 13         | S
+src/broken.rs       | 0   | 0          | S
+src/chains.rs       | 14  | 22         | S
+src/control_flow.rs | 25  | 38         | S
+src/declarative.rs  | 6   | 9          | S
+src/grown.rs        | 22  | 87         | S
+src/names.rs        | 13  | 14         | S
+src/noise.rs        | 4   | 4          | S
+src/quirks.rs       | 5   | 5          | S
+
+Top contributors per file:
+
+  src/basics.rs
+    L17	call_expression	+3
+    L16	if_expression	+2
+    L4	assignment_expression	+1
+    L4	call_expression	+1
+    L5	compound_assignment_expr	+1
+
+  src/broken.rs
+    (none)
+
+  src/chains.rs
+    L17	call_expression	+3
+    L5	call_expression	+2
+    L5	call_expression	+2
+    L9	call_expression	+2
+    L11	call_expression	+2
+
+  src/control_flow.rs
+    L17	call_expression	+3
+    L18	call_expression	+3
+    L5	call_expression	+2
+    L7	call_expression	+2
+    L9	call_expression	+2
+
+  src/declarative.rs
+    L8	macro_invocation	+2
+    L9	call_expression	+2
+    L11	call_expression	+2
+    L3	builder-chain	+1
+    L5	builder-chain	+1
+
+  src/grown.rs
+    L18	compound_assignment_expr	+6
+    L18	call_expression	+6
+    L20	compound_assignment_expr	+6
+    L10	compound_assignment_expr	+5
+    L10	call_expression	+5
+
+  src/names.rs
+    L16	call_expression	+2
+    L5	call_expression	+1
+    L14	call_expression	+1
+    L16	call_expression	+1
+    L24	call_expression	+1
+
+  src/noise.rs
+    L7	call_expression	+1
+    L8	macro_invocation	+1
+    L16	call_expression	+1
+    L17	call_expression	+1
+
+  src/quirks.rs
+    L10	call_expression	+1
+    L12	await_expression	+1
+    L21	call_expression	+1
+    L21	call_expression	+1
+    L22	call_expression	+1

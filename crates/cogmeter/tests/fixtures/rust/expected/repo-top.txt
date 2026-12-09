@@ -1,0 +1,5 @@
+9 files, 9 functions with nestedOps >= 5
+
+   87  src/grown.rs:2  total
+   14  src/control_flow.rs:13  matches
+    9  src/control_flow.rs:27  loops

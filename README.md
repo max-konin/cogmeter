@@ -3,7 +3,7 @@
 Configurable cognitive-complexity metrics for code changes: how much harder a diff
 makes each function to read, not only how complex the file is.
 
-Status: early. TypeScript only (`.ts`, `.tsx`, `.mts`, `.cts`).
+Status: early. TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) and Rust (`.rs`).
 
 Why it exists, how the metric works and where it is going: [PDR.md](PDR.md).
 
@@ -31,7 +31,7 @@ cogmeter compare origin/main HEAD light.toml --repo-root /path/to/repo
 ```
 
 The diff report is markdown with a hidden `<!--SIGNALS {json} -->` block for agents:
-per-function deltas, hotspots, readability (`peak`, `anonShare`), risk flags.
+per-function deltas, hotspots, readability (`peak`), risk flags.
 
 ## Policy
 

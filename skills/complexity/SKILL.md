@@ -1,6 +1,6 @@
 ---
 name: complexity
-description: Score the cognitive complexity that the uncommitted or unpushed changes add to the current TypeScript repo with cogmeter, propose how to simplify the heavy functions, and apply only the proposals the user accepts. Use when the user asks to check or reduce the complexity of what was just written, asks whether a function should be split, or types /complexity.
+description: Score the cognitive complexity that the uncommitted or unpushed changes add to the current repo with cogmeter, propose how to simplify the heavy functions, and apply only the proposals the user accepts. Use when the user asks to check or reduce the complexity of what was just written, asks whether a function should be split, or types /complexity.
 user-invocable: true
 ---
 
@@ -42,13 +42,13 @@ rm -f <git-dir>/complexity-index
 cogmeter diff origin/main <snapshot-sha> --repo-root <toplevel>
 ```
 
-Read the hidden `<!--SIGNALS {json} -->` block: `totals` (`diffNested`, `impact`, verdicts), `files[].topFns[]` (`delta`, `headNested`), `files[].readability` (`peak`, `anonShare`), `riskFlags.hotspots[]` (functions whose score or delta reaches the hotspot threshold of the policy). Links are null without a pull request; use `path:line` instead.
+Read the hidden `<!--SIGNALS {json} -->` block: `totals` (`diffNested`, `impact`, verdicts), `files[].topFns[]` (`delta`, `headNested`), `files[].readability` (`peak`: the heaviest function, old and new), `riskFlags.hotspots[]` (functions whose score or delta reaches the hotspot threshold of the policy). Links are null without a pull request; use `path:line` instead.
 
 ### 3. Decide per function
 
 Candidates: every hotspot plus the top 5 `topFns` by `delta`, no duplicates. Read each one in the working tree and decide:
 
-- **Propose a change** when the function mixes separate steps (load → decide → write), nests several independent branches, or keeps its main logic in a long anonymous callback (`anonShare` high). Also when a branch can go away: an early return, a lookup table instead of a `switch`, a guard moved to the one place all callers pass through.
+- **Propose a change** when the function mixes separate steps (load → decide → write), nests several independent branches, or keeps its main logic in a long callback with no name. Also when a branch can go away: an early return, a lookup table instead of a `switch`, a guard moved to the one place all callers pass through.
 - **Do not propose** for large factories with many small closures, declarative builders and schemas, flat `switch` mappers, or when the split only moves code without naming a real step. Say so in one line.
 
 A proposal names the new functions or the removed branch, in the naming style of the repo, with short signatures in a code block. It changes structure, not behavior.

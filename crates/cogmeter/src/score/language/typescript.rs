@@ -199,37 +199,22 @@ impl Language for TypeScript {
 
     /// Top-level `const x = <expr>` initializers with no imperative code.
     fn declarative_roots(&self, root: Node<'_>, _text: &str) -> HashSet<usize> {
-        let mut roots = HashSet::new();
+        children(root)
+            .filter_map(|statement| match statement.kind() {
+                "export_statement" => statement.child_by_field_name("declaration"),
+                _ => Some(statement),
+            })
+            .filter(|s| matches!(s.kind(), "lexical_declaration" | "variable_declaration"))
+            .flat_map(children)
+            .filter(|c| c.kind() == "variable_declarator")
+            .filter_map(|declarator| declarator.child_by_field_name("value"))
+            .filter(|value| !has_imperative(*value))
+            .map(|value| value.id())
+            .collect()
+    }
 
-        for statement in children(root) {
-            let statement = if statement.kind() == "export_statement" {
-                match statement.child_by_field_name("declaration") {
-                    Some(declaration) => declaration,
-                    None => continue,
-                }
-            } else {
-                statement
-            };
-
-            if !matches!(
-                statement.kind(),
-                "lexical_declaration" | "variable_declaration"
-            ) {
-                continue;
-            }
-
-            let values = children(statement)
-                .filter(|c| c.kind() == "variable_declarator")
-                .filter_map(|d| d.child_by_field_name("value"));
-
-            for value in values {
-                if !has_imperative(value) {
-                    roots.insert(value.id());
-                }
-            }
-        }
-
-        roots
+    fn is_else_if(&self, node: Node<'_>) -> bool {
+        node.kind() == "if_statement" && node.parent().is_some_and(|p| p.kind() == "else_clause")
     }
 }
 
@@ -329,7 +314,6 @@ mod tests {
             [
                 "handler",
                 "method",
-                "method.<anon>",
                 "field",
                 "constructor",
                 "size",
@@ -366,6 +350,24 @@ mod tests {
     }
 
     #[test]
+    fn an_else_if_is_as_deep_as_its_if() {
+        const CONTROL_FLOW: &str =
+            include_str!("../../../tests/fixtures/typescript/head/src/control_flow.ts");
+
+        // `if`, `else if` and `else` are three branches of one list: each `if`
+        // costs 1 and the call inside each branch costs 2. The `switch` adds 7.
+        assert_eq!(
+            score(
+                "control_flow.ts",
+                CONTROL_FLOW,
+                &Config::default(),
+                "branches"
+            ),
+            "15"
+        );
+    }
+
+    #[test]
     fn side_effect_receivers_are_free() {
         let listed = Config::from_toml("side_effect_receivers = [\"logger\"]\n").unwrap();
 
@@ -377,6 +379,20 @@ mod tests {
             );
             assert_eq!(score("noise.ts", NOISE, &listed, function), without);
         }
+    }
+
+    #[test]
+    fn a_closure_with_no_name_is_part_of_its_function() {
+        let functions = functions("chains.ts", CHAINS, &Config::default());
+        let names: Vec<&str> = functions.iter().map(|(name, _)| name.as_str()).collect();
+
+        // No `chained.<anon>`: the callbacks of filter and map are read with it.
+        assert_eq!(names, ["chained", "split", "nested", "argument"]);
+        // return, filter, map, and the two calls inside the callbacks one level deeper.
+        assert_eq!(
+            score("chains.ts", CHAINS, &Config::default(), "chained"),
+            "7"
+        );
     }
 
     #[test]

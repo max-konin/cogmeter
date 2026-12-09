@@ -14,7 +14,7 @@ exclude = ['/migrations/', '/generated/', '\.gen\.', '/__snapshots__/']
 # Test files: left out of a report unless --include-tests is passed. The text a pattern
 # matches is the test marker: without it, foo.spec.ts and foo_test.go give the name of
 # the source they cover, and a heavy change with no test in the same diff is flagged.
-tests = ['[._](spec|test)\b']
+tests = ['[._](spec|test)\b', '(^|/)tests/']
 
 [weights]
 branch = 1        # if, ternary, switch, case
