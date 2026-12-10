@@ -1,4 +1,4 @@
-25 files, 21 functions with nestedOps >= 5
+26 files, 21 functions with nestedOps >= 5
 
    98  src/heavy.ts:3  reconcile
    73  src/grown.ts:3  total

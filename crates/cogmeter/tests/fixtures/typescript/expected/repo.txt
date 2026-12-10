@@ -1,4 +1,4 @@
-23 files, 46 functions with nestedOps >= 0
+24 files, 52 functions with nestedOps >= 0
 
    98  src/heavy.ts:3  reconcile
    73  src/grown.ts:3  total
@@ -24,12 +24,16 @@
     4  src/chains.ts:24  argument
     4  src/noise.ts:5  load
     4  src/prix-café.ts:2  price
+    3  src/callbacks.ts:5  app.get("/users")
     3  src/noise.ts:15  run
     3  src/renamed.ts:10  extra
     3  src/untangled.ts:3  settle
     2  src/a.ts:2  trimmed
     2  src/names.ts:9  method
-    1  src/declarative.ts:7  <anon>
+    1  src/callbacks.ts:9  app.get("/orders")
+    1  src/callbacks.ts:13  export default
+    1  src/callbacks.ts:23  export const removeHook = makeRoute
+    1  src/declarative.ts:7  const counter = run
     1  src/names.ts:4  handler
     1  src/names.ts:18  size
     1  src/names.ts:25  overloaded#2
@@ -38,11 +42,11 @@
     1  src/quirks.ts:11  curry
     1  src/same.ts:2  same
     0  src/broken.ts:3  if
+    0  src/callbacks.ts:17  setTimeout
+    0  src/callbacks.ts:18  setTimeout#1
     0  src/names.ts:14  field
     0  src/names.ts:16  constructor
     0  src/names.ts:23  overloaded
     0  src/names.ts:24  overloaded#1
     0  src/names.ts:31  key
     0  src/names.ts:32  other
-    0  src/names.ts:33  "quoted-key"
-    0  src/names.ts:40  <anon>

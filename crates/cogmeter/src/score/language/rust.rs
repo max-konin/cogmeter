@@ -41,7 +41,8 @@ impl Language for Rust {
     /// would make `x?` cost the same as `x.unwrap()`.
     fn category(&self, node: Node<'_>, text: &str) -> Option<Category> {
         match node.kind() {
-            "if_expression" | "match_expression" | "match_arm" => Some(Category::Branch),
+            // A `match` is one branch, however many arms it lists.
+            "if_expression" | "match_expression" => Some(Category::Branch),
             // `let Some(x) = y else { return };`
             "let_declaration" => node
                 .child_by_field_name("alternative")
@@ -67,6 +68,7 @@ impl Language for Rust {
             }
             "macro_invocation" => Some(Category::Call),
             "return_expression" => (node.named_child_count() > 0).then_some(Category::ReturnValue),
+            _ if is_macro_token(node) => token_category(node, text),
             _ => None,
         }
     }
@@ -104,6 +106,8 @@ impl Language for Rust {
         match node.kind() {
             "if_expression" | "for_expression" | "while_expression" | "loop_expression"
             | "match_arm" | "try_block" => Depth::Deeper,
+            // In a macro: the block of an `if`, a loop or an arm.
+            "token_tree" if opens_a_block(node, text) => Depth::Deeper,
             // The arguments of `xs.map(...)`, not the call: its receiver stays at
             // the same depth, so a chain costs no more than the same calls on
             // separate lines.
@@ -211,6 +215,71 @@ fn attributes(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
             )
         })
         .filter(|s| s.kind() == "attribute_item")
+}
+
+/// Whether `node` is a token of a macro call. The grammar does not parse what a
+/// macro holds, as only the macro knows its syntax: it is a list of tokens and
+/// of groups in brackets. The tokens of a `macro_rules!` body are a template
+/// and are not read.
+fn is_macro_token(node: Node<'_>) -> bool {
+    let mut owners =
+        std::iter::successors(node.parent(), Node::parent).skip_while(|n| n.kind() == "token_tree");
+
+    node.parent().is_some_and(|p| p.kind() == "token_tree")
+        && owners
+            .next()
+            .is_some_and(|n| n.kind() == "macro_invocation")
+}
+
+/// What a token of a macro call counts as. A guess from the tokens around it,
+/// by the rules of plain code: most macros take plain expressions.
+fn token_category(token: Node<'_>, text: &str) -> Option<Category> {
+    match token.kind() {
+        "if" | "match" => Some(Category::Branch),
+        "for" | "while" | "loop" => Some(Category::Loop),
+        "identifier" => is_token_call(token, text).then_some(Category::Call),
+        // After a value it is an operator; after `(`, `,` or `=` the `||` opens
+        // a closure and `&&` takes a reference twice.
+        _ => {
+            let joins_values = matches!(text_of(token, text), "&&" | "||")
+                && token.prev_sibling().is_some_and(|p| p.is_named());
+
+            joins_values.then_some(Category::Logical)
+        }
+    }
+}
+
+/// `name(args)` or `name!(...)` among the tokens of a macro. As in plain code,
+/// `Some(x)` and a method with no arguments are not calls.
+fn is_token_call(name: Node<'_>, text: &str) -> bool {
+    let Some(next) = name.next_sibling() else {
+        return false;
+    };
+    let is_group = |n: Node<'_>| n.kind() == "token_tree";
+
+    if text_of(next, text) == "!" {
+        return next.next_sibling().is_some_and(is_group);
+    }
+
+    is_group(next)
+        && text_of(next, text).starts_with('(')
+        && next.child_count() > 2
+        && !text_of(name, text).starts_with(char::is_uppercase)
+        && name.prev_sibling().is_none_or(|p| p.kind() != "fn")
+}
+
+/// Whether a `{ }` group of tokens is the block of an `if`, a loop, an `else` or
+/// an arm (`=> { }`): the tokens before it, back to the last `;` or block, say.
+fn opens_a_block(group: Node<'_>, text: &str) -> bool {
+    let is_block = |n: Node<'_>| n.kind() == "token_tree" && text_of(n, text).starts_with('{');
+
+    is_block(group)
+        && std::iter::successors(group.prev_sibling(), Node::prev_sibling)
+            .take_while(|n| text_of(*n, text) != ";" && !is_block(*n))
+            .any(|n| {
+                matches!(n.kind(), "if" | "for" | "while" | "loop" | "else")
+                    || text_of(n, text) == "=>"
+            })
 }
 
 fn has_imperative(node: Node<'_>) -> bool {
@@ -376,6 +445,26 @@ mod tests {
     #[test]
     fn the_tests_of_a_file_are_not_scored() {
         assert_eq!(names("quirks.rs", QUIRKS), ["wrap", "typed", "accessors"]);
+    }
+
+    #[test]
+    fn the_tokens_of_a_macro_are_read() {
+        const MACROS: &str = include_str!("../../../tests/fixtures/rust/head/src/macros.rs");
+
+        assert_eq!(
+            functions("macros.rs", MACROS, &Config::default()),
+            [
+                ("plain", "1"),
+                // `price(order)`; not `order.total()`, not `Money::Cents(5)`.
+                ("with_calls", "2"),
+                // Two macros, `&&`, `check(order)` and `||`; not the `||` of the closure.
+                ("with_logic", "5"),
+                // The macro, `if` in the block of an arm (2), `skip` in the block
+                // of the `if` (3) and `sleep`.
+                ("with_blocks", "7"),
+            ]
+            .map(|(name, score)| (name.to_owned(), score.to_owned()))
+        );
     }
 
     #[test]

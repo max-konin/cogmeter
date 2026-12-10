@@ -15,12 +15,12 @@ pub struct Config {
     /// Paths that are never scored: generated code, migrations and the like.
     /// Empty by default.
     pub exclude: Vec<Pattern>,
-    /// Paths of test files. The text a pattern matches is the test marker:
-    /// without it, `foo.spec.ts` and `foo_test.go` name the source they cover.
+    /// Paths of test files: left out of a report unless tests are asked for.
     pub tests: Vec<Pattern>,
     pub weights: Weights,
     pub nesting: Nesting,
     pub thresholds: Thresholds,
+    pub priority: Priority,
     /// Size verdicts for a total score, smallest first.
     pub verdict: Vec<Verdict>,
     /// Path-based risk tags. Empty by default.
@@ -94,6 +94,18 @@ pub struct Nesting {
 pub struct Thresholds {
     /// A function is a hotspot when its score or its delta reaches this.
     pub hotspot: f64,
+    /// A file is heavy when its impact or its changed lines score this much.
+    pub heavy: f64,
+    /// A file that removes this much impact is a refactor worth a look.
+    pub refactor: f64,
+}
+
+/// What raises a file in the review order, on top of its score.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Priority {
+    /// Added for a file with a heavy impact (`thresholds.heavy`).
+    pub heavy: f64,
 }
 
 /// One size verdict: a total below `below` gets `label`.
@@ -143,6 +155,7 @@ impl Default for Config {
             weights: Weights::default(),
             nesting: Nesting::default(),
             thresholds: Thresholds::default(),
+            priority: Priority::default(),
             verdict: vec![
                 verdict("S", "🟢", Some(100.0)),
                 verdict("M", "🟡", Some(300.0)),
@@ -210,7 +223,17 @@ impl Default for Nesting {
 
 impl Default for Thresholds {
     fn default() -> Self {
-        Self { hotspot: 60.0 }
+        Self {
+            hotspot: 60.0,
+            heavy: 80.0,
+            refactor: -40.0,
+        }
+    }
+}
+
+impl Default for Priority {
+    fn default() -> Self {
+        Self { heavy: 20.0 }
     }
 }
 
@@ -293,15 +316,6 @@ impl Config {
         self.tests.iter().any(|pattern| pattern.0.is_match(path))
     }
 
-    /// The name of the source a test file covers: its own name without the
-    /// test marker and the extension. `None` when `path` is not a test.
-    pub fn tested_name(&self, path: &str) -> Option<String> {
-        let marker = self.tests.iter().find_map(|pattern| pattern.0.find(path))?;
-        let source = [&path[..marker.start()], &path[marker.end()..]].concat();
-
-        file_stem(&source).map(str::to_owned)
-    }
-
     /// Risk rules whose pattern matches `path`.
     pub fn risk_tags(&self, path: &str) -> Vec<&RiskRule> {
         self.risk
@@ -323,6 +337,15 @@ impl Config {
         }
 
         finite(self.thresholds.hotspot, "thresholds.hotspot")?;
+        finite(self.thresholds.heavy, "thresholds.heavy")?;
+        finite(self.thresholds.refactor, "thresholds.refactor")?;
+
+        // Above zero, every file that adds a little would be named a refactor.
+        if self.thresholds.refactor > 0.0 {
+            return Err("thresholds.refactor must not be positive".to_owned());
+        }
+
+        finite(self.priority.heavy, "priority.heavy")?;
         self.validate_verdicts()?;
 
         for (i, rule) in self.risk.iter().enumerate() {
@@ -393,11 +416,6 @@ fn checked_bound(
     }
 }
 
-/// File name without its last extension: what pairs a source with its test.
-pub(crate) fn file_stem(path: &str) -> Option<&str> {
-    Path::new(path).file_stem()?.to_str()
-}
-
 fn finite(value: f64, key: &str) -> Result<(), String> {
     if value.is_finite() {
         Ok(())
@@ -450,6 +468,8 @@ mod tests {
 
         assert!(error("[weights]\ncall = -1\n").contains("weights.call must not be negative"));
         assert!(error("[weights]\ncall = nan\n").contains("weights.call must be a finite number"));
+        assert!(error("[thresholds]\nrefactor = 40\n")
+            .contains("thresholds.refactor must not be positive"));
         assert!(
             error("[[risk]]\ntag = \"a\"\nweight = 1\npattern = \"(\"\n")
                 .contains("risk[0].pattern")
@@ -511,21 +531,16 @@ mod tests {
     }
 
     #[test]
-    fn paths_are_excluded_and_tests_paired_by_the_policy() {
+    fn paths_are_excluded_and_tests_named_by_the_policy() {
         let config = Config::from_toml("exclude = ['/migrations/', '\\.gen\\.']\n").unwrap();
 
         assert!(config.is_excluded("db/migrations/001.ts"));
         assert!(config.is_excluded("src/api.gen.ts"));
         assert!(!config.is_excluded("src/api.ts"));
 
-        let name = |path: &str| config.tested_name(path);
-
-        assert_eq!(
-            name("src/user.service.spec.ts").as_deref(),
-            Some("user.service")
-        );
-        assert_eq!(name("pkg/user_test.go").as_deref(), Some("user"));
-        assert_eq!(name("src/latest.ts"), None);
+        assert!(config.is_test("src/user.service.spec.ts"));
+        assert!(config.is_test("pkg/user_test.go"));
+        assert!(!config.is_test("src/latest.ts"));
         assert!(!config.is_test("src/testing.ts"));
 
         let own = Config::from_toml("tests = ['^tests/']\n").unwrap();

@@ -19,6 +19,11 @@ hof_callbacks = true
 
 [thresholds]
 hotspot = 60.0
+heavy = 80.0
+refactor = -40.0
+
+[priority]
+heavy = 20.0
 
 [[verdict]]
 label = "S"

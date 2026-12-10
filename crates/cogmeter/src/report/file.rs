@@ -8,7 +8,7 @@ use super::{
     git::{git, parse_changed_lines, Change, ChangedLines},
 };
 use crate::{
-    config::{file_stem, RiskRule},
+    config::RiskRule,
     score::{readability, round2, FunctionInfo, Readability, Source},
 };
 
@@ -36,7 +36,6 @@ pub(crate) struct FileScore {
     pub(crate) added: usize,
     pub(crate) deleted: usize,
     pub(crate) risk_tags: Vec<RiskRule>,
-    pub(crate) no_direct_spec: bool,
     pub(crate) touched: Vec<TouchedFn>,
     pub(crate) priority: f64,
     pub(crate) anchor_line: Option<usize>,
@@ -52,22 +51,17 @@ impl FileScore {
     }
 }
 
-/// A file with no test in the diff is flagged from this impact up.
-const UNTESTED_IMPACT: f64 = 20.0;
-/// What the flag adds to the review priority of the file.
-const UNTESTED_BONUS: f64 = 25.0;
-/// A file that adds this much impact gets `HEAVY_BONUS` on top.
-pub(crate) const HEAVY_IMPACT: f64 = 80.0;
-const HEAVY_BONUS: f64 = 20.0;
-
 impl Diff<'_> {
-    pub(crate) fn score_file(
-        &self,
-        change: &Change,
-        spec_bases: &HashSet<String>,
-    ) -> Result<FileScore, String> {
-        let new_source = Source::parse(&change.path, self.show(&self.options.head, &change.path)?)?;
-        let lines = self.changed_lines(change)?;
+    pub(crate) fn score_file(&self, change: &Change) -> Result<FileScore, String> {
+        let text = self
+            .blobs
+            .get(&change.new_id)
+            .ok_or_else(|| format!("{}: not found in git", change.path))?;
+        let new_source = Source::parse(&change.path, text.clone())?;
+        let lines = match &change.lines {
+            Some(lines) => lines.clone(),
+            None => self.changed_lines(change)?,
+        };
 
         // The score of the changed lines; a new file is scored whole.
         let included = (!change.is_added()).then_some(&lines.added);
@@ -84,8 +78,6 @@ impl Diff<'_> {
             .into_iter()
             .cloned()
             .collect();
-        let has_spec = file_stem(&change.path).is_some_and(|s| spec_bases.contains(s));
-        let no_direct_spec = !has_spec && impact >= UNTESTED_IMPACT;
 
         Ok(FileScore {
             path: change.path.clone(),
@@ -94,9 +86,8 @@ impl Diff<'_> {
             impact,
             added: lines.added.len(),
             deleted: lines.removed.len(),
-            priority: priority(diff_nested, impact, &risk_tags, no_direct_spec),
+            priority: self.priority(diff_nested, impact, &risk_tags),
             risk_tags,
-            no_direct_spec,
             touched,
             anchor_line: lines.added.iter().min().copied(),
             old_readability: readability(&old_fns),
@@ -105,7 +96,8 @@ impl Diff<'_> {
         })
     }
 
-    /// The lines of the file that the diff adds and removes.
+    /// The lines of the file that the diff adds and removes, asked from git for
+    /// this file alone.
     fn changed_lines(&self, change: &Change) -> Result<ChangedLines, String> {
         let diff = match &change.old_path {
             // Against the old path, so a moved file counts only its edits.
@@ -144,25 +136,22 @@ impl Diff<'_> {
 
         let path = change.old_path.as_deref().unwrap_or(&change.path);
 
-        self.show(&self.merge_base, path)
-            .and_then(|text| Source::parse(path, text))
+        self.blobs
+            .get(&change.old_id)
+            .and_then(|text| Source::parse(path, text.clone()).ok())
             .map(|source| source.count_functions(self.config))
             .unwrap_or_default()
     }
-}
 
-/// Where a file stands in the review order: the larger of its two scores, raised
-/// by its risk tags, plus what the flags add.
-fn priority(diff_nested: f64, impact: f64, risk_tags: &[RiskRule], no_direct_spec: bool) -> f64 {
-    let risk = 1.0 + risk_tags.iter().fold(0.0, |sum, tag| sum + tag.weight);
-    let untested = if no_direct_spec { UNTESTED_BONUS } else { 0.0 };
-    let heavy = if impact >= HEAVY_IMPACT {
-        HEAVY_BONUS
-    } else {
-        0.0
-    };
+    /// Where a file stands in the review order: the larger of its two scores,
+    /// raised by its risk tags, plus what the policy adds for a heavy impact.
+    fn priority(&self, diff_nested: f64, impact: f64, risk_tags: &[RiskRule]) -> f64 {
+        let risk = 1.0 + risk_tags.iter().fold(0.0, |sum, tag| sum + tag.weight);
+        let is_heavy = impact >= self.config.thresholds.heavy;
+        let heavy = f64::from(u8::from(is_heavy)) * self.config.priority.heavy;
 
-    (diff_nested.max(impact.abs()) * risk + untested + heavy + 0.5).floor()
+        (diff_nested.max(impact.abs()) * risk + heavy + 0.5).floor()
+    }
 }
 
 /// The impact of a file and its touched functions, heaviest delta first.

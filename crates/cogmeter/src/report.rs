@@ -8,6 +8,7 @@ mod file;
 mod format;
 mod git;
 mod markdown;
+mod parallel;
 mod repo;
 mod signals;
 

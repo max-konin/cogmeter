@@ -78,7 +78,7 @@ struct DiffArgs {
     /// Git checkout to score (default: the current directory).
     #[arg(long, default_value = ".")]
     repo_root: PathBuf,
-    /// Also score *.spec.ts / *.test.ts files.
+    /// Also score the test files (`tests` in the policy).
     #[arg(long)]
     include_tests: bool,
     /// PR number, echoed into the signals.

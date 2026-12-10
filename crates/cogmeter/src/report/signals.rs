@@ -4,11 +4,11 @@
 use serde_json::{json, Value};
 
 use super::{
-    diff::Diff,
-    file::{FileScore, TouchedFn, HEAVY_IMPACT},
+    diff::{Diff, Totals},
+    file::{FileScore, TouchedFn},
     format::{json_num, num, signed},
 };
-use crate::score::Readability;
+use crate::{config::Thresholds, score::Readability};
 
 fn readability_json(r: Option<Readability>) -> Value {
     r.map_or(Value::Null, |r| json!({ "peak": json_num(r.peak) }))
@@ -23,7 +23,36 @@ fn fn_signal(ctx: &Diff<'_>, path: &str, f: &TouchedFn) -> Value {
     })
 }
 
-pub(crate) fn file_signal(ctx: &Diff<'_>, f: &FileScore) -> Value {
+/// The whole SIGNALS JSON. It is an interface: skills and agents parse it.
+pub(crate) fn of(
+    ctx: &Diff<'_>,
+    totals: &Totals<'_>,
+    scored: &[FileScore],
+    skipped: usize,
+) -> Value {
+    let options = ctx.options;
+
+    json!({
+        "pr": options.pr,
+        "repo": options.repo,
+        "headSha": options.head_sha,
+        "base": options.base,
+        "head": options.head,
+        "totals": {
+            "diffNested": json_num(totals.diff),
+            "impact": json_num(totals.impact),
+            "diffVerdict": totals.diff_verdict.label,
+            "impactVerdict": totals.impact_verdict.label,
+            "filesScored": scored.len(),
+            "filesSkipped": skipped,
+        },
+        "files": scored.iter().map(|f| file_signal(ctx, f)).collect::<Vec<_>>(),
+        "reviewFirst": review_first(ctx, scored),
+        "riskFlags": risk_flags(ctx, scored),
+    })
+}
+
+fn file_signal(ctx: &Diff<'_>, f: &FileScore) -> Value {
     let mut signal = json!({
         "path": f.path,
         "link": ctx.blob_link(&f.path, f.anchor_line),
@@ -33,7 +62,6 @@ pub(crate) fn file_signal(ctx: &Diff<'_>, f: &FileScore) -> Value {
         "added": f.added,
         "deleted": f.deleted,
         "riskTags": f.tags(),
-        "noDirectSpec": f.no_direct_spec,
         "priority": json_num(f.priority),
         "readability": { "old": readability_json(f.old_readability), "new": readability_json(f.new_readability) },
         "topFns": f.touched.iter().take(3).map(|t| fn_signal(ctx, &f.path, t)).collect::<Vec<_>>(),
@@ -47,7 +75,7 @@ pub(crate) fn file_signal(ctx: &Diff<'_>, f: &FileScore) -> Value {
     signal
 }
 
-pub(crate) fn review_first(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
+fn review_first(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
     scored
         .iter()
         .filter(|f| f.priority > 0.0)
@@ -57,35 +85,26 @@ pub(crate) fn review_first(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
                 "path": f.path,
                 "link": ctx.blob_link(&f.path, f.anchor_line),
                 "priority": json_num(f.priority),
-                "why": reasons(f),
+                "why": reasons(f, &ctx.config.thresholds),
                 "fns": f.touched.iter().take(3).map(|t| fn_signal(ctx, &f.path, t)).collect::<Vec<_>>(),
             })
         })
         .collect()
 }
 
-/// A file that removes this much impact is a refactor worth a look.
-const BIG_REFACTOR: f64 = -40.0;
-/// Changed lines that score this much are named as a reason on their own.
-const HEAVY_DIFF: f64 = 80.0;
-
 /// Why a file is among the first to review, in words.
-fn reasons(f: &FileScore) -> Vec<String> {
+fn reasons(f: &FileScore, thresholds: &Thresholds) -> Vec<String> {
     let mut why: Vec<String> = Vec::new();
 
     if !f.risk_tags.is_empty() {
         why.push(format!("{} path", f.tags().join("/")));
     }
 
-    if f.no_direct_spec {
-        why.push("no direct spec".to_owned());
-    }
-
-    if f.impact >= HEAVY_IMPACT {
+    if f.impact >= thresholds.heavy {
         why.push(format!("impact {}", signed(f.impact)));
-    } else if f.impact <= BIG_REFACTOR {
+    } else if f.impact <= thresholds.refactor {
         why.push(format!("refactor {}", signed(f.impact)));
-    } else if f.diff_nested >= HEAVY_DIFF {
+    } else if f.diff_nested >= thresholds.heavy {
         why.push(format!("diff nested {}", num(f.diff_nested)));
     }
 
@@ -105,7 +124,7 @@ fn reasons(f: &FileScore) -> Vec<String> {
     why
 }
 
-pub(crate) fn risk_flags(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
+fn risk_flags(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
     let hotspot = ctx.config.thresholds.hotspot;
     let mut hotspots: Vec<(&FileScore, &TouchedFn)> = scored
         .iter()
@@ -120,9 +139,8 @@ pub(crate) fn risk_flags(ctx: &Diff<'_>, scored: &[FileScore]) -> Value {
     });
 
     json!({
-        "noDirectSpec": scored.iter().filter(|f| f.no_direct_spec).map(|f| f.path.clone()).collect::<Vec<_>>(),
         "pathRisk": scored.iter().filter(|f| !f.risk_tags.is_empty()).map(|f| json!({ "path": f.path, "tags": f.tags() })).collect::<Vec<_>>(),
-        "bigRefactor": scored.iter().filter(|f| f.impact <= BIG_REFACTOR).map(|f| json!({ "path": f.path, "delta": json_num(f.impact) })).collect::<Vec<_>>(),
+        "bigRefactor": scored.iter().filter(|f| f.impact <= ctx.config.thresholds.refactor).map(|f| json!({ "path": f.path, "delta": json_num(f.impact) })).collect::<Vec<_>>(),
         "hotspots": hotspots.iter().take(8).map(|(f, t)| json!({
             "path": f.path,
             "fn": t.name,

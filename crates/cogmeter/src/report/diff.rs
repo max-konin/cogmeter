@@ -2,19 +2,18 @@
 //! delta of each touched function, then review priorities.
 
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     fmt::Write as _,
     path::{Path, PathBuf},
 };
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::{
     file::FileScore,
-    format::{encode_uri, json_num},
-    git::{git, parse_changes, Change},
-    markdown,
-    signals::{file_signal, review_first, risk_flags},
+    format::encode_uri,
+    git::{blobs, git, parse_changes, Change},
+    markdown, parallel, signals,
 };
 use crate::{
     config::{Config, Verdict},
@@ -48,6 +47,8 @@ pub(crate) struct Diff<'a> {
     pub(crate) config: &'a Config,
     pub(crate) root: &'a Path,
     pub(crate) merge_base: String,
+    /// The content of the scored files at the merge base and at head, by blob id.
+    pub(crate) blobs: HashMap<String, String>,
     pub(crate) range: String,
 }
 
@@ -64,19 +65,27 @@ impl Diff<'_> {
 
         Value::String(url)
     }
-
-    pub(crate) fn show(&self, rev: &str, path: &str) -> Result<String, String> {
-        git(self.root, &["show", &format!("{rev}:{path}")])
-    }
 }
 
 /// Score what `head` adds on top of its merge base with `base`.
 pub fn diff(options: &DiffOptions, config: &Config) -> Result<DiffReport, String> {
     let root = options.repo_root.as_path();
     let range = format!("{}...{}", options.base, options.head);
-    let raw = git(
+    // The changed files, their blobs and their changed lines, all from one call:
+    // a git call per file is what a large diff would wait for.
+    let output = git(
         root,
-        &["diff", "--no-ext-diff", "--raw", "-z", "-M", &range],
+        &[
+            "diff",
+            "--no-ext-diff",
+            "--raw",
+            "-z",
+            "-M",
+            "--no-abbrev",
+            "--patch",
+            "--unified=0",
+            &range,
+        ],
     )
     .map_err(|error| {
         format!(
@@ -88,32 +97,35 @@ pub fn diff(options: &DiffOptions, config: &Config) -> Result<DiffReport, String
     let merge_base = git(root, &["merge-base", &options.base, &options.head])?
         .trim()
         .to_owned();
-    let changes = parse_changes(&raw);
-    let spec_bases: HashSet<String> = changes
-        .iter()
-        .filter_map(|c| config.tested_name(&c.path))
-        .collect();
+    let changes = parse_changes(&output);
+    let mut skipped: Vec<(String, String)> = Vec::new();
+    let mut kept: Vec<&Change> = Vec::new();
+
+    for change in &changes {
+        match skip_change(change, config, options.include_tests) {
+            Some(reason) => skipped.push((change.path.clone(), reason.to_owned())),
+            None => kept.push(change),
+        }
+    }
+
     let ctx = Diff {
         options,
         config,
         root,
         merge_base,
         range,
+        blobs: blobs(
+            root,
+            kept.iter()
+                .flat_map(|c| [c.old_id.as_str(), c.new_id.as_str()]),
+        )?,
     };
-
-    let mut skipped: Vec<(String, String)> = Vec::new();
+    let results = parallel::map(&kept, |change| ctx.score_file(change));
     let mut scored: Vec<FileScore> = Vec::new();
     let mut errors: Vec<(String, String)> = Vec::new();
 
-    for change in &changes {
-        let reason = skip_change(change, config, options.include_tests);
-
-        if let Some(reason) = reason {
-            skipped.push((change.path.clone(), reason.to_owned()));
-            continue;
-        }
-
-        match ctx.score_file(change, &spec_bases) {
+    for (change, result) in kept.iter().zip(results) {
+        match result {
             Ok(file) => scored.push(file),
             Err(error) => errors.push((change.path.clone(), error)),
         }
@@ -123,24 +135,7 @@ pub fn diff(options: &DiffOptions, config: &Config) -> Result<DiffReport, String
 
     scored.sort_by(|a, b| b.priority.total_cmp(&a.priority));
 
-    let signals = json!({
-        "pr": options.pr,
-        "repo": options.repo,
-        "headSha": options.head_sha,
-        "base": options.base,
-        "head": options.head,
-        "totals": {
-            "diffNested": json_num(totals.diff),
-            "impact": json_num(totals.impact),
-            "diffVerdict": totals.diff_verdict.label,
-            "impactVerdict": totals.impact_verdict.label,
-            "filesScored": scored.len(),
-            "filesSkipped": skipped.len(),
-        },
-        "files": scored.iter().map(|f| file_signal(&ctx, f)).collect::<Vec<_>>(),
-        "reviewFirst": review_first(&ctx, &scored),
-        "riskFlags": risk_flags(&ctx, &scored),
-    });
+    let signals = signals::of(&ctx, &totals, &scored, skipped.len());
 
     // A name taken from the code may hold `-->`, which would end the comment early.
     let json = signals.to_string().replace("-->", "--\\u003e");

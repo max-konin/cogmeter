@@ -57,9 +57,8 @@ impl Language for TypeScript {
 
     fn category(&self, node: Node<'_>, _text: &str) -> Option<Category> {
         match node.kind() {
-            "if_statement" | "ternary_expression" | "switch_case" | "switch_statement" => {
-                Some(Category::Branch)
-            }
+            // A `switch` is one branch, however many cases it lists.
+            "if_statement" | "ternary_expression" | "switch_statement" => Some(Category::Branch),
             "for_statement" | "for_in_statement" | "while_statement" | "do_statement" => {
                 Some(Category::Loop)
             }
@@ -112,7 +111,7 @@ impl Language for TypeScript {
         match node.kind() {
             "if_statement" | "for_statement" | "for_in_statement" | "while_statement"
             | "do_statement" | "try_statement" | "catch_clause" | "ternary_expression"
-            | "switch_case" => Depth::Deeper,
+            | "switch_case" | "switch_default" => Depth::Deeper,
             // The arguments of `xs.map(...)`, not the call: its receiver stays at
             // the same depth, so `xs.filter(f).map(g)` costs no more than the same
             // two calls on separate lines.
@@ -303,6 +302,30 @@ mod tests {
     const CHAINS: &str = include_str!("../../../tests/fixtures/typescript/head/src/chains.ts");
 
     #[test]
+    fn a_function_with_no_name_is_named_by_its_line() {
+        const CALLBACKS: &str =
+            include_str!("../../../tests/fixtures/typescript/head/src/callbacks.ts");
+
+        let names: Vec<String> = functions("callbacks.ts", CALLBACKS, &Config::default())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+
+        // Two with the same line are told apart by order.
+        assert_eq!(
+            names,
+            [
+                "app.get(\"/users\")",
+                "app.get(\"/orders\")",
+                "export default",
+                "setTimeout",
+                "setTimeout#1",
+                "export const removeHook = makeRoute",
+            ]
+        );
+    }
+
+    #[test]
     fn functions_get_qualified_names() {
         let names: Vec<String> = functions("names.ts", NAMES, &Config::default())
             .into_iter()
@@ -324,7 +347,7 @@ mod tests {
                 "other",
                 "\"quoted-key\"",
                 "gen",
-                "<anon>",
+                "setTimeout",
             ]
         );
     }

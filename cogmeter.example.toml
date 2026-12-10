@@ -11,13 +11,11 @@ side_effect_receivers = ["logger", "log", "console", "metric", "metrics", "trace
 # None by default.
 exclude = ['/migrations/', '/generated/', '\.gen\.', '/__snapshots__/']
 
-# Test files: left out of a report unless --include-tests is passed. The text a pattern
-# matches is the test marker: without it, foo.spec.ts and foo_test.go give the name of
-# the source they cover, and a heavy change with no test in the same diff is flagged.
+# Test files: left out of a report unless --include-tests is passed.
 tests = ['[._](spec|test)\b', '(^|/)tests/']
 
 [weights]
-branch = 1        # if, ternary, switch, case
+branch = 1        # if, ternary, switch or match (once, not per case)
 loop = 1          # for, for-in, for-of, while, do
 exception = 1     # try, catch, throw
 suspend = 1       # await, yield
@@ -34,7 +32,14 @@ multiply = ["branch", "loop", "exception", "suspend", "logical", "assignment", "
 hof_callbacks = true
 
 [thresholds]
-hotspot = 60  # a function is a hotspot when its score or delta reaches this
+hotspot = 60    # a function is a hotspot when its score or delta reaches this
+heavy = 80      # a file is heavy when its impact or its changed lines score this much
+refactor = -40  # a file that removes this much impact is a refactor worth a look
+
+# What raises a file in the review order, on top of the larger of its two scores
+# multiplied by (1 + the weights of its risk tags).
+[priority]
+heavy = 20     # added for a file with a heavy impact
 
 # Size verdicts for the total of a diff, smallest first: a total below `below` gets the
 # label. The last verdict has no `below` and takes the rest. Any number of verdicts, any

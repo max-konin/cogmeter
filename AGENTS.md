@@ -104,7 +104,7 @@ Sources, for questions the list does not answer:
   not in Rust.
 - `crates/cogmeter/src/config.rs` — the policy: defaults, TOML loading, strict validation.
   What depends on a repo's conventions is a policy key: `exclude` (paths never
-  scored) and `tests` (what a test file is, and which source it covers).
+  scored) and `tests` (what a test file is).
   `main.rs` — the thin `cogmeter` binary.
 - `scripts/check.sh`, `.githooks/` — checks, git hooks.
 - `cogmeter.example.toml` — every policy key with its default value.
@@ -150,17 +150,25 @@ Sources, for questions the list does not answer:
   its own thresholds; do not "fix" a policy by touching the defaults.
 - **The SIGNALS JSON is an interface.** Skills and agents parse it. Renaming or removing a
   field breaks them; adding fields is fine.
+- **A `switch` or `match` is one branch**, whatever the number of its cases: a list of
+  cases is read as a table. What a case holds sits one level deeper.
 - **An `else if` is not nesting.** A chain of them is counted at the depth of its first
   `if`, whatever the tree says (`Language::is_else_if`). An `if` inside an `else { }`
   block is nesting.
 - **Function matching is by qualified name.** A closure with no name inside a function
   is scored as part of that function, so it needs no name. Only one at the top of a
-  file stands alone, as `<anon>#n` by order: adding one shifts the rest and produces
-  false deltas. Known weakness — do not build on the numbering.
+  file stands alone, named by the text of its line before it (`it("works")`,
+  `app.get("/users")`, `export default`), or by the first line of its statement when
+  it starts a line. Two with the same text are told apart by
+  order (`setTimeout`, `setTimeout#1`): adding one above shifts the rest of that
+  name only. Known weakness — do not build on the numbering.
 - **No repo conventions in the code.** Which paths are skipped and what a test is come
   from the policy; what a file name means in a language (`.d.ts`) is in its adapter.
-  Do not hard-code a folder or file name of one repo. The priority formula in
-  `report/file.rs` is still fixed numbers; moving it into the policy is welcome.
+  Do not hard-code a folder or file name of one repo. The numbers of the
+  review order are policy keys too: `[thresholds]` and `[priority]`.
+- **Out of scope: test coverage.** Whether a change has a test is measured by running
+  tests with coverage, not by pairing file names. The `noDirectSpec` flag did that
+  and was removed on purpose; do not add it back.
 - **Out of scope: blast radius.** Who consumes a changed export, which services a change
   reaches — that is dependency analysis, not cognitive complexity. It was removed on
   purpose; do not add it back.
@@ -172,7 +180,10 @@ Sources, for questions the list does not answer:
   or npm. `PDR.md` describes intent; check the code before you rely on a sentence there.
 - Rust: `?` is free; a tuple struct or enum variant (`Some(x)`) is not a call; a method
   called with no arguments (`xs.iter()`, `s.to_owned()`) is not a call either; a macro
-  is one call and what it holds is not read; code under `#[cfg(test)]` is never
+  is one call, and what it holds is read as tokens, since the grammar has no tree for
+  it: a branch, a loop, `&&`/`||` and a call count as in plain code, a guess that
+  is right for macros that take plain expressions; the body of `macro_rules!` is
+  not read; code under `#[cfg(test)]` is never
   scored, `--include-tests` or not.
 - Known parser gap: tree-sitter-typescript 0.23 does not parse `await using` (TS 5.2),
   so such functions score a little higher; the report lists such files under "Not fully

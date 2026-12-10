@@ -1,6 +1,8 @@
 # cogmeter — product design record
 
-Design intent. Parts of it are not built yet; `AGENTS.md` says what exists today.
+Design intent: the problem, the model, the target and the plan. Parts of it are not
+built yet; each section says what exists. `AGENTS.md` has the rules for working on
+the code.
 
 ## Problem
 
@@ -24,6 +26,19 @@ repo controls, and prints the result for a person (markdown) and for an agent (J
 - An author, before pushing: "how much complexity did I just add, and where".
 - CI, later: a comment or a gate on the delta, not on the absolute score.
 
+## Scope
+
+cogmeter measures how hard code is to read, and what a change did to that. It does
+not answer, on purpose:
+
+- **Is the change tested?** Coverage is measured by running tests. A flag that paired
+  a source with a test by file name was removed.
+- **What does the change reach?** Who consumes a changed export is dependency
+  analysis. It was removed too.
+- **What does a path mean in this repo?** Layers, services and generated folders are
+  conventions of one repo. The policy says which paths to skip, what a test file is
+  and which paths carry risk; the code knows no folder name.
+
 ## What it measures
 
 ### The score
@@ -31,49 +46,65 @@ repo controls, and prints the result for a person (markdown) and for an agent (J
 Every counted syntax node belongs to a **category**. A category has a **weight**. A
 category can be **multiplied by depth**: `weight × (1 + nesting depth)`.
 
-| Category | Nodes (TypeScript) |
-|---|---|
-| `branch` | `if`, ternary, `switch`, `case` |
-| `loop` | `for`, `for-in`, `for-of`, `while`, `do` |
-| `exception` | `try`, `catch`, `throw` |
-| `suspend` | `await`, `yield` |
-| `logical` | `&&`, `\|\|`, `??` |
-| `assignment` | `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` |
-| `call` | a call that is not awaited and not on a side-effect receiver |
-| `return_value` | `return <expr>` |
-| `declarative` | a whole top-level declarative initializer, counted once |
+| Category | TypeScript | Rust |
+|---|---|---|
+| `branch` | `if`, ternary, `switch` | `if`, `match`, `let … else` |
+| `loop` | `for`, `for-in`, `for-of`, `while`, `do` | `for`, `while`, `loop` |
+| `exception` | `try`, `catch`, `throw` | `try` block |
+| `suspend` | `await`, `yield` | `.await`, `yield` |
+| `logical` | `&&`, `\|\|`, `??` | `&&`, `\|\|` |
+| `assignment` | `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` | `=`, `+=`, `-=`, `*=`, `/=` |
+| `call` | a call that is not awaited | the same; a macro is one call |
+| `return_value` | `return <expr>` | `return <expr>` |
+| `declarative` | a top-level `const` with no imperative code, once | a `const` or `static` of that kind, once |
 
-Depth grows inside `if`, loops, `try`, `catch`, ternary, `case`, and inside the arguments
-of `map` / `filter` / `reduce` / `forEach` and similar. The receiver of such a call stays
-at the same depth: `xs.filter(f).map(g)` is a sequence and costs the same as the two calls
-on separate lines.
+Depth grows inside `if`, loops, `try`, `catch`, ternary, the cases of a `switch` or
+`match`, and inside the arguments of `map` / `filter` / `reduce` and similar. The
+receiver of such a call stays at the same depth: `xs.filter(f).map(g)` is a sequence and
+costs the same as the two calls on separate lines.
 
-Two noise rules:
+Rules that hold for every language:
 
-- **Side-effect receivers.** Calls on receivers listed in the policy (`logger`, `console`,
-  `metrics`…) are not counted. The list is empty by default.
-- **Declarative initializers.** A top-level `const x = <expr>` with no imperative code
-  inside (a schema builder, a config object) counts as one, whatever its size.
+- **A `switch` or `match` is one branch**, whatever the number of its cases: a list of
+  cases is read as a table. What a case holds sits one level deeper.
+- **An `else if` is not nesting.** A chain is read top to bottom, so each `if` of it
+  sits at the depth of the first.
+- **A closure with no name is part of the function around it.** Only a function with a
+  name is scored on its own. One with no name at the top of a file is named by the code
+  it is written in (`it("works")`, `app.get("/users")`).
+- **Side-effect receivers.** Calls on receivers listed in the policy (`logger`,
+  `console`, `metrics`…) are not counted. The list is empty by default.
+- **Declarative initializers.** A top-level constant with no imperative code inside (a
+  schema builder, a config object) counts as one, whatever its size.
+
+Rules of one language live in its adapter. Rust: `?` is free; `Some(x)` and other
+tuple constructors are not calls; a method called with no arguments (`xs.iter()`) is
+not a call; what a macro holds is read as tokens, since the grammar has no tree for it;
+code under `#[cfg(test)]` is never scored. TypeScript: a `.d.ts` file is not scored.
 
 ### The default policy is "work × nesting", not Sonar
 
 With default weights every category costs 1 and all are multiplied by depth. That punishes
 long linear code — 30 calls in a row score 30 — and it is not Sonar's Cognitive
-Complexity, even though it borrows the nesting idea.
+Complexity. In control flow the two mostly agree; the difference is what else counts.
 
 | | cogmeter defaults | Sonar Cognitive Complexity |
 |---|---|---|
 | calls, assignments, `await`, `return x` | +1 × (1 + depth) each | 0 |
+| nesting | multiplies every category | adds to control flow only |
+| `switch` / `match` | one branch | one branch |
+| `else if` | a branch at the depth of its `if` | +1, no nesting increment |
+| `else` | 0 | +1 |
 | `&&` / `\|\|` / `??` | +1 per operator | +1 per run of the same operator |
-| `else`, `else if` | 0 | +1, no nesting increment |
 | recursion, labelled `break` / `continue` | 0 | +1 |
-| logging calls | not counted | counted as code |
+| logging calls | not counted when the policy lists them | no calls are counted |
 | declarative top-level constants | 1 per constant | counted in full |
 
-On 40 commits of a real TypeScript codebase (260 files), linear categories were about two thirds of
-the total: 1416 with defaults, 440 with `call`, `assignment`, `suspend`, `return_value`
-set to 0. Whether that part is signal or noise is a team decision, which is why it is a
-policy and not a constant.
+On 40 commits of a real TypeScript codebase (260 files), linear categories were about two
+thirds of the total: 1416 with defaults, 440 with `call`, `assignment`, `suspend`,
+`return_value` set to 0. The numbers are from before the rules for closures, `else if`
+and `switch` changed; the share is the point. Whether that part is signal or noise is a
+team decision, which is why it is a policy and not a constant.
 
 ### Beyond the score
 
@@ -82,15 +113,14 @@ policy and not a constant.
   base and at the head; the delta is what the change added to that function. A function is
   touched when the diff adds, changes or only deletes a line in it. New functions count in
   full, deleted ones as negative.
-- **Readability** per file — `peak`, the heaviest function. A closure with no name is
-  scored as part of the function around it, so a refactor that moves callbacks into
-  named steps may raise the total and lowers `peak`; that is an improvement, and the
-  report can say so.
+- **Readability** per file — `peak`, the heaviest function. A refactor that moves
+  callbacks into named steps may raise the total and lowers `peak`; that is an
+  improvement, and the report can say so.
 - **Hotspots** — functions whose score or delta reaches `thresholds.hotspot`.
 - **Verdicts** — the policy's `[[verdict]]` list: any labels, each with an upper bound;
   S / M / L / XL by default.
-- **Review leads** — path-based risk tags,
-  changed files with no spec next to them. Leads, not verdicts.
+- **Review order** — the larger of a file's two scores, raised by the risk tags of its
+  path and by a heavy impact. The numbers are policy keys. A lead, not a verdict.
 
 ## Why not Sonar
 
@@ -102,50 +132,63 @@ It does not replace this tool because:
 - Analysis needs a server. The serverless option (`eslint-plugin-sonarjs`) is JS/TS only.
 - No suppression of declarative code or logging, and the metric is not configurable.
 
-Sonar's metric should be available here as one metric among others, so numbers can be
-compared with what people already know.
+What is cogmeter's own is the unit (a change, not a state), the policy and the output
+for agents. The formula is the part that is hardest to defend, and where its rules for
+control flow were changed they moved towards Sonar's. So Sonar's metric should be
+available here as one metric among others: numbers can then be compared with what
+people already know, and the two formulas with each other.
 
-## Target architecture
+## Architecture
 
-Four layers, each replaceable on its own.
+Four layers, each replaceable on its own. Today layers 1 and 2 are one: an adapter
+maps the nodes of its grammar straight to the categories of the one metric.
 
-1. **Language adapters** (tree-sitter and per-language queries). Turn source into a
-   language-neutral description: functions (qualified name, line range, anonymous or not)
-   and the events inside them (branch, loop, logical run, call with receiver, suspend,
-   lambda, `else if`…). A new language is a query file plus a little code for its
-   exceptions.
-2. **Metrics** as plugins over that description. Planned: the weighted nested score
-   (today's), Sonar Cognitive Complexity, cyclomatic, max nesting, parameters, length.
+1. **Language adapters** (tree-sitter). Target: turn source into a language-neutral
+   description — functions (qualified name, line range) and the events inside them
+   (branch, loop, logical run, call with receiver, suspend, closure, `else if`…). Today:
+   the `Language` trait, asked node by node; TypeScript and Rust implement it.
+2. **Metrics** as plugins over that description. Today: the weighted nested score.
+   Planned: Sonar Cognitive Complexity, cyclomatic, max nesting, parameters, length.
    Standard ones can come from `rust-code-analysis` instead of being rewritten.
    Aggregates (`peak`, totals) are shared.
-3. **Diff layer**, language-independent. Maps functions between base and head, computes
-   deltas, restricts scoring to changed lines. Must match anonymous functions by parent
-   and body similarity; today's order-based `<anon>#n` gives false deltas when one arrow
-   is added.
-4. **Policy** — `cogmeter.toml` in the scored repo: enabled metrics, weights, nesting
-   rules, side-effect receivers, the declarative rule, thresholds, risk rules, skipped
-   paths, what a test file is.
+3. **Diff layer**, language-independent: maps functions between base and head by
+   qualified name, computes deltas, restricts scoring to changed lines. Built. It reads
+   the whole diff with one `git diff` and one `git cat-file`. Weak spot: two functions
+   with no name and the same line of code are told apart by order.
+4. **Policy** — `cogmeter.toml` in the scored repo: weights, nesting rules, side-effect
+   receivers, thresholds, verdicts, the review order, risk rules, skipped paths, what a
+   test file is. Built; enabled metrics will be added with layer 2.
 
-Output stays markdown plus a machine-readable block; the JSON is an interface for skills.
+Output is markdown plus a machine-readable block; the JSON is an interface for skills.
+It has no version yet, and fields were removed from it more than once.
 
 ## Why Rust
 
 tree-sitter grammars are ordinary dependencies there, the result is one binary that works
 in any repo and in CI with no Node or `node_modules`, parsing is fast enough to score a
-whole repo, and `rust-code-analysis` is usable as a library.
+whole repo (5000 files in a fraction of a second), and `rust-code-analysis` is usable as
+a library.
 
 ## Plan
 
-1. **Settle the metric in TypeScript.** Policy file with weights, nesting, thresholds —
-   done. Next: calibrate weights and thresholds on real PRs; move the remaining
-   hard-coded repo layout into the policy; fix anonymous-function matching.
-2. **Rust core.** Policy parsing, the TypeScript adapter, the weighted metric, the
-   reports — done; the TypeScript prototype it was checked against is deleted. Next:
-   the neutral description between adapter and metric.
-3. **More languages and metrics.** JavaScript, Rust and Ruby first, then Go and Elixir;
-   Sonar's metric; the others.
-4. **Distribution.** Crate and binary `cogmeter`; an npm package with a CLI that installs
-   the agent skills; a GitHub organisation.
+Done: the policy file; the Rust core with the diff, repo, files and compare reports;
+the TypeScript and Rust adapters; paths and the review order in the policy; names for
+functions that have none.
+
+Next, in order:
+
+1. **Calibrate.** The rules for closures, `else if`, `switch` and macros changed after
+   the thresholds were picked. Pick the hotspot threshold and the verdict bounds again
+   on real pull requests, for TypeScript and for Rust.
+2. **Try the Rust adapter on code that is not this repo.** It has seen one small
+   codebase of one style.
+3. **Make the signals an interface.** A version field, and a list of what a consumer
+   may rely on.
+4. **Sonar's metric next to the own one** (layers 1 and 2), and a comparison of how the
+   two rank the same functions.
+5. **More languages.** JavaScript and Ruby first, then Go and Elixir.
+6. **Distribution.** CI for this repo; crate and binary `cogmeter`; an npm package with
+   a CLI that installs the agent skills; a GitHub organisation.
 
 ## Open questions
 
@@ -154,8 +197,9 @@ whole repo, and `rust-code-analysis` is usable as a library.
 - Should depth multiply calls at all, or only control flow?
 - How to calibrate thresholds per policy without hand-picking PRs each time.
 - One combined score per function, or several metrics side by side with no total?
-- What the repo layout section of the policy looks like for a repo that is not a
-  set of services.
+- Does the own formula rank functions better than Sonar's, or only differently?
+- How far to read a macro: tokens are a guess, and a macro with its own syntax
+  (`select!`, `html!`) is read worse than one that takes plain expressions.
 
 ## Names
 

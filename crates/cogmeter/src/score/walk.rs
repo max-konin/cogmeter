@@ -130,12 +130,12 @@ impl Source {
 
     /// The names of the enclosing functions and its own, joined with dots.
     fn qualified_name(&self, node: Node<'_>) -> String {
-        let mut parts = vec![self.language.function_name(node, &self.text)];
+        let mut parts = vec![self.unit_name(node)];
         let mut current = node.parent();
 
         while let Some(ancestor) = current {
             if self.is_unit(ancestor) {
-                parts.push(self.language.function_name(ancestor, &self.text));
+                parts.push(self.unit_name(ancestor));
             }
             current = ancestor.parent();
         }
@@ -144,6 +144,57 @@ impl Source {
         parts.join(".")
     }
 }
+
+impl Source {
+    /// The name of a function scored on its own. One with no name is named by
+    /// the code it is written in: the text of its line before it, such as
+    /// `it("works")` or `app.get("/users")`; when it starts a line, the first
+    /// line of its statement. Numbered by order instead, each would get a new
+    /// name when one is added above it, and a false delta.
+    fn unit_name(&self, node: Node<'_>) -> String {
+        let name = self.language.function_name(node, &self.text);
+
+        if name != "<anon>" {
+            return name;
+        }
+
+        let before = self.text.get(..node.start_byte()).unwrap_or_default();
+        let statement = std::iter::successors(Some(node), Node::parent)
+            .take_while(|n| n.parent().is_some())
+            .last()
+            .and_then(|top| before.get(top.start_byte()..));
+        let lines = [
+            before.rsplit('\n').next(),
+            statement.and_then(|s| s.lines().next()),
+        ];
+
+        lines
+            .into_iter()
+            .flatten()
+            .map(label)
+            .find(|label| !label.is_empty())
+            .unwrap_or(name)
+    }
+}
+
+/// A line of code as a name: without the `(`, `,` or `=` it ends with.
+fn label(line: &str) -> String {
+    let mut label: String = line
+        .trim_start()
+        .trim_end_matches(|c: char| c.is_whitespace() || "(,=:".contains(c))
+        .chars()
+        .take(MAX_LABEL)
+        .collect();
+
+    if label.matches('(').count() > label.matches(')').count() {
+        label.push(')');
+    }
+
+    label
+}
+
+/// The longest name taken from the code around a function with no name.
+const MAX_LABEL: usize = 60;
 
 struct FileWalk<'a> {
     source: &'a Source,

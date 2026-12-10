@@ -2,7 +2,7 @@
 
 use std::{fmt::Write as _, fs, path::Path};
 
-use super::{format::num, git::git};
+use super::{format::num, git::git, parallel};
 use crate::{
     config::Config,
     score::{is_supported, FileResult, Source},
@@ -37,31 +37,46 @@ fn tracked_files(
         .collect())
 }
 
+/// Score, `path:line` and name of a function.
+type Row = (f64, String, String);
+
+/// The functions of one file that score `min` or more.
+fn heavy_functions(root: &Path, rel: &str, min: f64, config: &Config) -> Result<Vec<Row>, String> {
+    let path = root.join(rel);
+
+    // The content of a link is counted once, under the name of its target.
+    if path.is_symlink() {
+        return Ok(Vec::new());
+    }
+
+    // Tracked but deleted in the working tree.
+    let Ok(text) = fs::read_to_string(path) else {
+        return Ok(Vec::new());
+    };
+
+    Ok(Source::parse(rel, text)?
+        .count_functions(config)
+        .into_iter()
+        .filter(|f| f.nested_ops >= min)
+        .map(|f| {
+            (
+                f.nested_ops,
+                format!("{rel}:{}", f.start_line),
+                f.qualified_name,
+            )
+        })
+        .collect())
+}
+
 /// The heaviest functions among the tracked files of the working tree.
 pub fn repo(root: &Path, options: &RepoOptions, config: &Config) -> Result<String, String> {
     let files = tracked_files(root, options, config)?;
-    let mut rows: Vec<(f64, String, String)> = Vec::new();
+    let mut rows: Vec<Row> = Vec::new();
 
-    for rel in &files {
-        // The content of a link is counted once, under the name of its target.
-        if root.join(rel).is_symlink() {
-            continue;
-        }
-
-        // Tracked but deleted in the working tree.
-        let Ok(text) = fs::read_to_string(root.join(rel)) else {
-            continue;
-        };
-
-        for f in Source::parse(rel, text)?.count_functions(config) {
-            if f.nested_ops >= options.min {
-                rows.push((
-                    f.nested_ops,
-                    format!("{rel}:{}", f.start_line),
-                    f.qualified_name,
-                ));
-            }
-        }
+    for of_file in parallel::map(&files, |rel| {
+        heavy_functions(root, rel, options.min, config)
+    }) {
+        rows.extend(of_file?);
     }
 
     rows.sort_by(|a, b| b.0.total_cmp(&a.0));

@@ -1,14 +1,16 @@
-9 files, 28 functions with nestedOps >= 0
+10 files, 32 functions with nestedOps >= 0
 
-   87  src/grown.rs:2  total
-   14  src/control_flow.rs:13  matches
+   78  src/grown.rs:2  total
+   11  src/control_flow.rs:13  matches
     9  src/control_flow.rs:27  loops
     8  src/control_flow.rs:3  branches
+    7  src/macros.rs:19  with_blocks
     6  src/basics.rs:14  nested
     6  src/chains.rs:4  chained
     6  src/chains.rs:8  split
     6  src/chains.rs:15  nested
     5  src/control_flow.rs:46  patterns
+    5  src/macros.rs:13  with_logic
     4  src/basics.rs:3  linear
     4  src/chains.rs:22  argument
     4  src/names.rs:42  outer
@@ -16,6 +18,7 @@
     3  src/names.rs:11  Order::total
     3  src/quirks.rs:17  accessors
     2  src/control_flow.rs:59  fallible
+    2  src/macros.rs:8  with_calls
     2  src/noise.rs:4  load
     2  src/noise.rs:13  Service::run
     2  src/quirks.rs:9  typed
@@ -26,5 +29,6 @@
     1  src/names.rs:43  outer.inner
     1  src/names.rs:52  charge
     0  src/broken.rs:2  broken
+    0  src/macros.rs:3  plain
     0  src/names.rs:14  Order::total.add
     0  src/quirks.rs:2  wrap

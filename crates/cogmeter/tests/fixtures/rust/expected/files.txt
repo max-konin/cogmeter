@@ -3,9 +3,10 @@ file                | ops | nested_ops | verdict
 src/basics.rs       | 10  | 13         | S
 src/broken.rs       | 0   | 0          | S
 src/chains.rs       | 14  | 22         | S
-src/control_flow.rs | 25  | 38         | S
+src/control_flow.rs | 22  | 35         | S
 src/declarative.rs  | 6   | 9          | S
-src/grown.rs        | 22  | 87         | S
+src/grown.rs        | 19  | 78         | S
+src/macros.rs       | 11  | 14         | S
 src/names.rs        | 13  | 14         | S
 src/noise.rs        | 4   | 4          | S
 src/quirks.rs       | 5   | 5          | S
@@ -49,6 +50,13 @@ Top contributors per file:
     L20	compound_assignment_expr	+6
     L10	compound_assignment_expr	+5
     L10	call_expression	+5
+
+  src/macros.rs
+    L23	identifier	+3
+    L22	if	+2
+    L9	macro_invocation	+1
+    L9	identifier	+1
+    L14	macro_invocation	+1
 
   src/names.rs
     L16	call_expression	+2
