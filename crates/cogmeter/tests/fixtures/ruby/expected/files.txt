@@ -1,0 +1,79 @@
+file                | ops | nested_ops | verdict
+--------------------+-----+------------+--------
+src/basics.rb       | 9   | 12         | S
+src/broken.rb       | 0   | 0          | S
+src/callbacks.rb    | 15  | 15         | S
+src/chains.rb       | 17  | 25         | S
+src/control_flow.rb | 37  | 61         | S
+src/declarative.rb  | 6   | 8          | S
+src/grown.rb        | 20  | 79         | S
+src/names.rb        | 14  | 15         | S
+src/noise.rb        | 4   | 4          | S
+src/quirks.rb       | 16  | 21         | S
+
+Top contributors per file:
+
+  src/basics.rb
+    L16	call	+3
+    L15	if	+2
+    L4	assignment	+1
+    L4	call	+1
+    L5	operator_assignment	+1
+
+  src/broken.rb
+    (none)
+
+  src/callbacks.rb
+    L3	call	+1
+    L4	call	+1
+    L7	call	+1
+    L8	call	+1
+    L12	call	+1
+
+  src/chains.rb
+    L16	call	+3
+    L5	call	+2
+    L5	call	+2
+    L9	call	+2
+    L11	call	+2
+
+  src/control_flow.rb
+    L18	call	+3
+    L64	call	+3
+    L5	call	+2
+    L7	call	+2
+    L9	call	+2
+
+  src/declarative.rb
+    L10	call	+2
+    L10	call	+2
+    L4	builder-chain	+1
+    L7	builder-chain	+1
+    L10	assignment	+1
+
+  src/grown.rb
+    L17	operator_assignment	+6
+    L17	call	+6
+    L19	operator_assignment	+6
+    L10	operator_assignment	+5
+    L10	call	+5
+
+  src/names.rb
+    L12	call	+2
+    L5	call	+1
+    L10	assignment	+1
+    L10	call	+1
+    L12	call	+1
+
+  src/noise.rb
+    L8	call	+1
+    L9	call	+1
+    L18	call	+1
+    L19	call	+1
+
+  src/quirks.rb
+    L20	yield	+3
+    L18	call	+2
+    L20	if_modifier	+2
+    L29	binary	+2
+    L7	assignment	+1

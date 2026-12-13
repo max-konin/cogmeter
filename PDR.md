@@ -46,17 +46,17 @@ not answer, on purpose:
 Every counted syntax node belongs to a **category**. A category has a **weight**. A
 category can be **multiplied by depth**: `weight × (1 + nesting depth)`.
 
-| Category | TypeScript | Rust |
-|---|---|---|
-| `branch` | `if`, ternary, `switch` | `if`, `match`, `let … else` |
-| `loop` | `for`, `for-in`, `for-of`, `while`, `do` | `for`, `while`, `loop` |
-| `exception` | `try`, `catch`, `throw` | `try` block |
-| `suspend` | `await`, `yield` | `.await`, `yield` |
-| `logical` | `&&`, `\|\|`, `??` | `&&`, `\|\|` |
-| `assignment` | `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` | `=`, `+=`, `-=`, `*=`, `/=` |
-| `call` | a call that is not awaited | the same; a macro is one call |
-| `return_value` | `return <expr>` | `return <expr>` |
-| `declarative` | a top-level `const` with no imperative code, once | a `const` or `static` of that kind, once |
+| Category | TypeScript | Rust | Ruby |
+|---|---|---|---|
+| `branch` | `if`, ternary, `switch` | `if`, `match`, `let … else` | `if`, `unless`, `elsif`, ternary, `case` |
+| `loop` | `for`, `for-in`, `for-of`, `while`, `do` | `for`, `while`, `loop` | `while`, `until`, `for`, `loop do` |
+| `exception` | `try`, `catch`, `throw` | `try` block | `begin` with a `rescue`, `rescue`, `raise` |
+| `suspend` | `await`, `yield` | `.await`, `yield` | — |
+| `logical` | `&&`, `\|\|`, `??` | `&&`, `\|\|` | `&&`, `\|\|`, `and`, `or` |
+| `assignment` | `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` | `=`, `+=`, `-=`, `*=`, `/=` | `=`, `+=`, `-=`, `*=`, `/=` |
+| `call` | a call that is not awaited | the same; a macro is one call | a call with arguments or a block; `yield` |
+| `return_value` | `return <expr>` | `return <expr>` | `return <expr>` |
+| `declarative` | a top-level `const` with no imperative code, once | a `const` or `static` of that kind, once | a constant of that kind, also in a class body, once |
 
 Depth grows inside `if`, loops, `try`, `catch`, ternary, the cases of a `switch` or
 `match`, and inside the arguments of `map` / `filter` / `reduce` and similar. The
@@ -80,7 +80,10 @@ Rules that hold for every language:
 Rules of one language live in its adapter. Rust: `?` is free; `Some(x)` and other
 tuple constructors are not calls; a method called with no arguments (`xs.iter()`) is
 not a call; what a macro holds is read as tokens, since the grammar has no tree for it;
-code under `#[cfg(test)]` is never scored. TypeScript: a `.d.ts` file is not scored.
+code under `#[cfg(test)]` is never scored. TypeScript: a `.d.ts` file is not scored. Ruby: a method called on a receiver with
+no arguments and no block (`order.total`) is not a call, unless its name ends in `!`;
+`yield` is a call; a method
+is named `Order#total` or `Order.find`.
 
 ### The default policy is "work × nesting", not Sonar
 
@@ -146,7 +149,7 @@ maps the nodes of its grammar straight to the categories of the one metric.
 1. **Language adapters** (tree-sitter). Target: turn source into a language-neutral
    description — functions (qualified name, line range) and the events inside them
    (branch, loop, logical run, call with receiver, suspend, closure, `else if`…). Today:
-   the `Language` trait, asked node by node; TypeScript and Rust implement it.
+   the `Language` trait, asked node by node; TypeScript, Rust and Ruby implement it.
 2. **Metrics** as plugins over that description. Today: the weighted nested score.
    Planned: Sonar Cognitive Complexity, cyclomatic, max nesting, parameters, length.
    Standard ones can come from `rust-code-analysis` instead of being rewritten.
@@ -172,7 +175,7 @@ a library.
 ## Plan
 
 Done: the policy file; the Rust core with the diff, repo, files and compare reports;
-the TypeScript and Rust adapters; paths and the review order in the policy; names for
+the TypeScript, Rust and Ruby adapters; paths and the review order in the policy; names for
 functions that have none.
 
 Next, in order:
@@ -186,7 +189,7 @@ Next, in order:
    may rely on.
 4. **Sonar's metric next to the own one** (layers 1 and 2), and a comparison of how the
    two rank the same functions.
-5. **More languages.** JavaScript and Ruby first, then Go and Elixir.
+5. **More languages.** JavaScript first, then Go and Elixir.
 6. **Distribution.** CI for this repo; crate and binary `cogmeter`; an npm package with
    a CLI that installs the agent skills; a GitHub organisation.
 

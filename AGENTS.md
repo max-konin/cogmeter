@@ -2,7 +2,7 @@
 
 cogmeter scores how much cognitive complexity a code change adds, per function, with a
 configurable policy. It is a Rust crate on tree-sitter. Languages: TypeScript
-(`.ts`, `.tsx`, `.mts`, `.cts`) and Rust (`.rs`).
+(`.ts`, `.tsx`, `.mts`, `.cts`), Rust (`.rs`) and Ruby (`.rb`, `.rake`).
 
 Read `PDR.md` before design work: the problem, the metric model and how it differs from
 Sonar, the target architecture, the plan and the open questions. It is intent, not a
@@ -175,7 +175,7 @@ Sources, for questions the list does not answer:
 
 ## Scope
 
-- Not implemented: languages other than TypeScript and Rust, the neutral description between
+- Not implemented: languages other than TypeScript, Rust and Ruby, the neutral description between
   language and metric (PDR layer 1), the CLI that installs skills, publishing to crates.io
   or npm. `PDR.md` describes intent; check the code before you rely on a sentence there.
 - Rust: `?` is free; a tuple struct or enum variant (`Some(x)`) is not a call; a method
@@ -185,9 +185,20 @@ Sources, for questions the list does not answer:
   is right for macros that take plain expressions; the body of `macro_rules!` is
   not read; code under `#[cfg(test)]` is never
   scored, `--include-tests` or not.
+- Ruby: a method called on a receiver with no arguments and no block (`order.total`,
+  `xs.first`) is not a call, since the grammar cannot tell it from an attribute; with no arguments
+  a name that ends in `?` is free and one that ends in `!` is a call, receiver or not; a
+  bare word (`run`) is read as a variable, so a call written that way is not counted;
+  `yield` is a call, `raise` an exception, `loop do` a loop, `require` nothing; a
+  `begin` counts and nests only with a `rescue` or `ensure`; a method is named
+  `Order#total` or `Order.find` by its nearest class or module; a constant in the
+  body of a class or module can be declarative, not only one at the top of a file.
 - Known parser gap: tree-sitter-typescript 0.23 does not parse `await using` (TS 5.2),
   so such functions score a little higher; the report lists such files under "Not fully
-  parsed".
+  parsed". tree-sitter-ruby 0.23 does not parse a block passed on without a name
+  (Ruby 3.1) when a line break follows the `&`: `form x, &` with no parentheses, or `&`
+  on its own line before the `)`. `form(x, &)` parses. The note at the top of
+  `score/language/ruby.rs` has the upstream issues.
 
 ## Conventions
 

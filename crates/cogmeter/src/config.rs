@@ -148,7 +148,7 @@ impl Default for Config {
             exclude: Vec::new(),
             // `foo.spec.ts`, `foo.test.tsx`, `foo_test.go`, `foo_spec.rb`; and the
             // files of a `tests` folder.
-            tests: [r"[._](spec|test)\b", "(^|/)tests/"]
+            tests: [r"[._](spec|test)\b", "(^|/)(tests?|spec)/"]
                 .iter()
                 .filter_map(|pattern| Pattern::try_from((*pattern).to_owned()).ok())
                 .collect(),

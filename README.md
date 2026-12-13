@@ -4,8 +4,8 @@ Scores how much cognitive complexity a code change adds, per function: not how
 complex a file is, but what the diff did to each function it touches. The rules of
 the score are a policy that the scored repo owns.
 
-Status: early, not published. Languages: TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`)
-and Rust (`.rs`).
+Status: early, not published. Languages: TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`),
+Rust (`.rs`) and Ruby (`.rb`, `.rake`).
 
 Why it exists, how the metric works and where it is going: [PDR.md](PDR.md).
 

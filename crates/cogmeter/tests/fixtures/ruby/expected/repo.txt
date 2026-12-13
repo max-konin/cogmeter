@@ -1,0 +1,41 @@
+10 files, 39 functions with nestedOps >= 0
+
+   79  src/grown.rb:2  total
+   14  src/control_flow.rb:34  loops
+   10  src/control_flow.rb:13  cases
+   10  src/control_flow.rb:60  guarded
+    9  src/quirks.rb:17  each_paid
+    8  src/control_flow.rb:3  branches
+    8  src/control_flow.rb:53  short
+    7  src/chains.rb:8  split
+    6  src/basics.rb:13  nested
+    6  src/chains.rb:4  chained
+    6  src/chains.rb:15  nested
+    6  src/quirks.rb:28  suffixes
+    5  src/callbacks.rb:20  describe "total"
+    5  src/control_flow.rb:25  shapes
+    5  src/quirks.rb:6  accessors
+    4  src/basics.rb:3  linear
+    4  src/chains.rb:20  argument
+    4  src/control_flow.rb:71  fallible
+    4  src/names.rb:9  Order#total
+    4  src/names.rb:38  outer
+    2  src/basics.rb:9  logical
+    2  src/chains.rb:25  plain
+    2  src/control_flow.rb:77  quiet
+    2  src/noise.rb:5  load
+    2  src/noise.rb:14  Service#run
+    1  src/callbacks.rb:3  get "/users"
+    1  src/callbacks.rb:7  task :cleanup
+    1  src/callbacks.rb:12  scope :paid
+    1  src/callbacks.rb:14  before_save
+    1  src/callbacks.rb:26  HANDLER
+    1  src/names.rb:4  free
+    1  src/names.rb:10  Order#total.add
+    1  src/names.rb:15  Order.find
+    1  src/names.rb:20  Order.build
+    1  src/names.rb:28  Cart#total
+    1  src/names.rb:33  Billing.charge
+    1  src/names.rb:39  outer.helper
+    1  src/quirks.rb:24  cached
+    0  src/broken.rb:2  broken

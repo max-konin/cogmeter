@@ -1,0 +1,5 @@
+10 files, 15 functions with nestedOps >= 5
+
+   79  src/grown.rb:2  total
+   14  src/control_flow.rb:34  loops
+   10  src/control_flow.rb:13  cases

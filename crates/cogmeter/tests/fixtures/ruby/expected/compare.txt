@@ -1,0 +1,10 @@
+| policy | diff | impact Δ | hotspots |
+|---|---:|---:|---:|
+| (defaults) | 245 M | +231 M | 1 |
+| light.toml | 69.2 S | +65 S | 0 |
+
+(defaults) hotspots:
+      79  src/grown.rb  total
+
+light.toml hotspots:
+  (none)
