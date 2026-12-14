@@ -1,0 +1,51 @@
+side_effect_receivers = ["logger", "print"]
+exclude = []
+tests = ['[._](spec|test)\b', "(^|/)(tests?|spec)/", "(^|/)test_"]
+
+[weights]
+branch = 1.0
+loop = 1.0
+exception = 1.0
+suspend = 1.0
+logical = 1.0
+assignment = 1.0
+call = 1.0
+return_value = 1.0
+declarative = 1.0
+
+[nesting]
+multiply = ["branch", "loop", "exception", "suspend", "logical", "assignment", "call", "return_value", "declarative"]
+hof_callbacks = true
+
+[thresholds]
+hotspot = 60.0
+heavy = 80.0
+refactor = -40.0
+
+[priority]
+heavy = 20.0
+
+[[verdict]]
+label = "S"
+emoji = "🟢"
+below = 100.0
+
+[[verdict]]
+label = "M"
+emoji = "🟡"
+below = 300.0
+
+[[verdict]]
+label = "L"
+emoji = "🟠"
+below = 450.0
+
+[[verdict]]
+label = "XL"
+emoji = "🔴"
+
+[[risk]]
+tag = "money"
+weight = 0.5
+pattern = "grown"
+ignore_case = true

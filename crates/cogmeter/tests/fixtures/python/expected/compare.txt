@@ -1,0 +1,10 @@
+| policy | diff | impact Δ | hotspots |
+|---|---:|---:|---:|
+| (defaults) | 245 M | +227 M | 1 |
+| light.toml | 96.6 S | +89.4 S | 0 |
+
+(defaults) hotspots:
+      79  src/grown.py  total
+
+light.toml hotspots:
+  (none)

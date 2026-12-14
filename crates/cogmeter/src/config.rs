@@ -146,9 +146,9 @@ impl Default for Config {
         Self {
             side_effect_receivers: Vec::new(),
             exclude: Vec::new(),
-            // `foo.spec.ts`, `foo.test.tsx`, `foo_test.go`, `foo_spec.rb`; and the
-            // files of a `tests` folder.
-            tests: [r"[._](spec|test)\b", "(^|/)(tests?|spec)/"]
+            // `foo.spec.ts`, `foo.test.tsx`, `foo_test.go`, `foo_spec.rb`; the files
+            // of a `tests`, `test` or `spec` folder; `test_foo.py`.
+            tests: [r"[._](spec|test)\b", "(^|/)(tests?|spec)/", "(^|/)test_"]
                 .iter()
                 .filter_map(|pattern| Pattern::try_from((*pattern).to_owned()).ok())
                 .collect(),

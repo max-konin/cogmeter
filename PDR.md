@@ -46,17 +46,17 @@ not answer, on purpose:
 Every counted syntax node belongs to a **category**. A category has a **weight**. A
 category can be **multiplied by depth**: `weight × (1 + nesting depth)`.
 
-| Category | TypeScript | Rust | Ruby |
-|---|---|---|---|
-| `branch` | `if`, ternary, `switch` | `if`, `match`, `let … else` | `if`, `unless`, `elsif`, ternary, `case` |
-| `loop` | `for`, `for-in`, `for-of`, `while`, `do` | `for`, `while`, `loop` | `while`, `until`, `for`, `loop do` |
-| `exception` | `try`, `catch`, `throw` | `try` block | `begin` with a `rescue`, `rescue`, `raise` |
-| `suspend` | `await`, `yield` | `.await`, `yield` | — |
-| `logical` | `&&`, `\|\|`, `??` | `&&`, `\|\|` | `&&`, `\|\|`, `and`, `or` |
-| `assignment` | `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` | `=`, `+=`, `-=`, `*=`, `/=` | `=`, `+=`, `-=`, `*=`, `/=` |
-| `call` | a call that is not awaited | the same; a macro is one call | a call with arguments or a block; `yield` |
-| `return_value` | `return <expr>` | `return <expr>` | `return <expr>` |
-| `declarative` | a top-level `const` with no imperative code, once | a `const` or `static` of that kind, once | a constant of that kind, also in a class body, once |
+| Category | TypeScript | Rust | Ruby | Python |
+|---|---|---|---|---|
+| `branch` | `if`, ternary, `switch` | `if`, `match`, `let … else` | `if`, `unless`, `elsif`, ternary, `case` | `if`, `elif`, `x if c else y`, `match`, the `if` of a comprehension |
+| `loop` | `for`, `for-in`, `for-of`, `while`, `do` | `for`, `while`, `loop` | `while`, `until`, `for`, `loop do` | `for`, `while`, a comprehension |
+| `exception` | `try`, `catch`, `throw` | `try` block | `begin` with a `rescue`, `rescue`, `raise` | `try`, `except`, `raise` |
+| `suspend` | `await`, `yield` | `.await`, `yield` | — | `await`, `yield` |
+| `logical` | `&&`, `\|\|`, `??` | `&&`, `\|\|` | `&&`, `\|\|`, `and`, `or` | `and`, `or` |
+| `assignment` | `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` | `=`, `+=`, `-=`, `*=`, `/=` | `=`, `+=`, `-=`, `*=`, `/=` | `=`, `+=`, `-=`, `*=`, `/=`, `:=` |
+| `call` | a call that is not awaited | the same; a macro is one call | a call with arguments or a block; `yield` | a call that is not awaited or raised |
+| `return_value` | `return <expr>` | `return <expr>` | `return <expr>` | `return <expr>` |
+| `declarative` | a top-level `const` with no imperative code, once | a `const` or `static` of that kind, once | a constant of that kind, also in a class body, once | an assignment of that kind in a module or a class body, once |
 
 Depth grows inside `if`, loops, `try`, `catch`, ternary, the cases of a `switch` or
 `match`, and inside the arguments of `map` / `filter` / `reduce` and similar. The
@@ -83,7 +83,8 @@ not a call; what a macro holds is read as tokens, since the grammar has no tree 
 code under `#[cfg(test)]` is never scored. TypeScript: a `.d.ts` file is not scored. Ruby: a method called on a receiver with
 no arguments and no block (`order.total`) is not a call, unless its name ends in `!`;
 `yield` is a call; a method
-is named `Order#total` or `Order.find`.
+is named `Order#total` or `Order.find`. Python: a comprehension is one loop and
+nests what it holds; `with` is free; a raised exception is only the `raise`.
 
 ### The default policy is "work × nesting", not Sonar
 
@@ -149,7 +150,7 @@ maps the nodes of its grammar straight to the categories of the one metric.
 1. **Language adapters** (tree-sitter). Target: turn source into a language-neutral
    description — functions (qualified name, line range) and the events inside them
    (branch, loop, logical run, call with receiver, suspend, closure, `else if`…). Today:
-   the `Language` trait, asked node by node; TypeScript, Rust and Ruby implement it.
+   the `Language` trait, asked node by node; TypeScript, Rust, Ruby and Python implement it.
 2. **Metrics** as plugins over that description. Today: the weighted nested score.
    Planned: Sonar Cognitive Complexity, cyclomatic, max nesting, parameters, length.
    Standard ones can come from `rust-code-analysis` instead of being rewritten.
@@ -175,7 +176,7 @@ a library.
 ## Plan
 
 Done: the policy file; the Rust core with the diff, repo, files and compare reports;
-the TypeScript, Rust and Ruby adapters; paths and the review order in the policy; names for
+the TypeScript, Rust, Ruby and Python adapters; paths and the review order in the policy; names for
 functions that have none.
 
 Next, in order:

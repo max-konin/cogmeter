@@ -5,7 +5,7 @@ complex a file is, but what the diff did to each function it touches. The rules 
 the score are a policy that the scored repo owns.
 
 Status: early, not published. Languages: TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`),
-Rust (`.rs`) and Ruby (`.rb`, `.rake`).
+Rust (`.rs`), Ruby (`.rb`, `.rake`) and Python (`.py`).
 
 Why it exists, how the metric works and where it is going: [PDR.md](PDR.md).
 

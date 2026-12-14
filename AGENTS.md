@@ -2,7 +2,7 @@
 
 cogmeter scores how much cognitive complexity a code change adds, per function, with a
 configurable policy. It is a Rust crate on tree-sitter. Languages: TypeScript
-(`.ts`, `.tsx`, `.mts`, `.cts`), Rust (`.rs`) and Ruby (`.rb`, `.rake`).
+(`.ts`, `.tsx`, `.mts`, `.cts`), Rust (`.rs`), Ruby (`.rb`, `.rake`) and Python (`.py`).
 
 Read `PDR.md` before design work: the problem, the metric model and how it differs from
 Sonar, the target architecture, the plan and the open questions. It is intent, not a
@@ -175,7 +175,7 @@ Sources, for questions the list does not answer:
 
 ## Scope
 
-- Not implemented: languages other than TypeScript, Rust and Ruby, the neutral description between
+- Not implemented: languages other than TypeScript, Rust, Ruby and Python, the neutral description between
   language and metric (PDR layer 1), the CLI that installs skills, publishing to crates.io
   or npm. `PDR.md` describes intent; check the code before you rely on a sentence there.
 - Rust: `?` is free; a tuple struct or enum variant (`Some(x)`) is not a call; a method
@@ -193,6 +193,14 @@ Sources, for questions the list does not answer:
   `begin` counts and nests only with a `rescue` or `ensure`; a method is named
   `Order#total` or `Order.find` by its nearest class or module; a constant in the
   body of a class or module can be declarative, not only one at the top of a file.
+- Python: a comprehension or a generator expression is one loop, however many `for`
+  it has, and what it holds sits one level deeper under `nesting.hof_callbacks`, as
+  the arguments of `map`, `filter` and `reduce` do; its `if` is a branch, the guard of
+  a `case` is free; `with` counts nothing and nests nothing; `await f()` is only the
+  await and `raise Error(x)` only the raise; `:=` is an assignment, `count: int` is
+  not; a method is named `Order.total` by the class it is written in; an assignment
+  in the body of a class (a model field) can be declarative; a `.pyi` stub is not
+  scored.
 - Known parser gap: tree-sitter-typescript 0.23 does not parse `await using` (TS 5.2),
   so such functions score a little higher; the report lists such files under "Not fully
   parsed". tree-sitter-ruby 0.23 does not parse a block passed on without a name

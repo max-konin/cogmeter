@@ -3,6 +3,7 @@
 //! for every language. Depth, weights, `#n` numbering and qualified names are
 //! shared too.
 
+mod python;
 mod ruby;
 mod rust;
 mod typescript;
@@ -77,6 +78,7 @@ pub(crate) fn for_path(path: &str) -> Option<&'static dyn Language> {
     typescript::for_path(path)
         .or_else(|| rust::for_path(path))
         .or_else(|| ruby::for_path(path))
+        .or_else(|| python::for_path(path))
 }
 
 /// The category `node` counts as under `config`: a call on a receiver that the

@@ -1,0 +1,79 @@
+file                | ops | nested_ops | verdict
+--------------------+-----+------------+--------
+src/basics.py       | 12  | 15         | S
+src/broken.py       | 0   | 0          | S
+src/callbacks.py    | 5   | 5          | S
+src/chains.py       | 20  | 30         | S
+src/control_flow.py | 32  | 57         | S
+src/declarative.py  | 8   | 10         | S
+src/grown.py        | 20  | 79         | S
+src/names.py        | 17  | 18         | S
+src/noise.py        | 4   | 4          | S
+src/quirks.py       | 15  | 23         | S
+
+Top contributors per file:
+
+  src/basics.py
+    L18	call	+3
+    L17	if_statement	+2
+    L5	assignment	+1
+    L5	call	+1
+    L6	augmented_assignment	+1
+
+  src/broken.py
+    (none)
+
+  src/callbacks.py
+    L3	call	+1
+    L3	call	+1
+    L5	call	+1
+    L5	call	+1
+    L7	builder-chain	+1
+
+  src/chains.py
+    L15	if_clause	+3
+    L15	call	+3
+    L6	call	+2
+    L10	call	+2
+    L10	if_clause	+2
+
+  src/control_flow.py
+    L18	call	+3
+    L19	call	+3
+    L37	call	+3
+    L37	call	+3
+    L46	call	+3
+
+  src/declarative.py
+    L15	call	+2
+    L15	call	+2
+    L4	builder-chain	+1
+    L6	builder-chain	+1
+    L10	builder-chain	+1
+
+  src/grown.py
+    L16	augmented_assignment	+6
+    L16	call	+6
+    L18	augmented_assignment	+6
+    L10	augmented_assignment	+5
+    L10	call	+5
+
+  src/names.py
+    L15	call	+2
+    L6	call	+1
+    L13	assignment	+1
+    L13	call	+1
+    L15	return_statement	+1
+
+  src/noise.py
+    L8	call	+1
+    L9	call	+1
+    L17	call	+1
+    L18	call	+1
+
+  src/quirks.py
+    L25	yield	+3
+    L6	raise_statement	+2
+    L15	named_expression	+2
+    L15	call	+2
+    L16	assignment	+2
