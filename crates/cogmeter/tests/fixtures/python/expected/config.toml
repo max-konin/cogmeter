@@ -1,6 +1,6 @@
 side_effect_receivers = ["logger", "print"]
 exclude = []
-tests = ['[._](spec|test)\b', "(^|/)(tests?|spec)/", "(^|/)test_"]
+tests = ['[._](spec|test)\b', "(^|/)(__tests__|tests?|spec)/", "(^|/)test_"]
 
 [weights]
 branch = 1.0

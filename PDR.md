@@ -176,7 +176,7 @@ a library.
 ## Plan
 
 Done: the policy file; the Rust core with the diff, repo, files and compare reports;
-the TypeScript, Rust, Ruby and Python adapters; paths and the review order in the policy; names for
+the TypeScript (JavaScript included), Rust, Ruby and Python adapters; paths and the review order in the policy; names for
 functions that have none.
 
 Next, in order:
@@ -190,7 +190,7 @@ Next, in order:
    may rely on.
 4. **Sonar's metric next to the own one** (layers 1 and 2), and a comparison of how the
    two rank the same functions.
-5. **More languages.** JavaScript first, then Go and Elixir.
+5. **More languages.** Go and Elixir.
 6. **Distribution.** CI for this repo; crate and binary `cogmeter`; an npm package with
    a CLI that installs the agent skills; a GitHub organisation.
 

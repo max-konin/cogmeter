@@ -1,0 +1,7 @@
+# The policy the diff report of these fixtures runs under.
+side_effect_receivers = ["logger", "console"]
+
+[[risk]]
+tag = "money"
+weight = 0.5
+pattern = "grown"

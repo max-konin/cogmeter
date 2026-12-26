@@ -1,4 +1,8 @@
-//! TypeScript and TSX: one grammar family, the same rules.
+//! TypeScript, TSX and JavaScript: one grammar family, the same rules.
+//!
+//! JavaScript is read with the TSX grammar, not with a grammar of its own: the
+//! node kinds are the same, so one set of rules serves both. The price is small:
+//! a comparison written like a generic call (`a < b > (c)`) is read as a call.
 
 use std::collections::HashSet;
 
@@ -15,8 +19,8 @@ pub(crate) struct TypeScript {
 const TYPESCRIPT: TypeScript = TypeScript { tsx: false };
 const TSX: TypeScript = TypeScript { tsx: true };
 
-/// The adapter for `.ts`, `.tsx`, `.mts` and `.cts`. Case-sensitive on purpose:
-/// `A.TS` is not scored.
+/// The adapter for `.ts`, `.tsx`, `.mts`, `.cts` and for `.js`, `.jsx`, `.mjs`,
+/// `.cjs`. Case-sensitive on purpose: `A.TS` is not scored.
 pub(super) fn for_path(path: &str) -> Option<&'static dyn Language> {
     let (rest, extension) = path.rsplit_once('.')?;
 
@@ -26,7 +30,8 @@ pub(super) fn for_path(path: &str) -> Option<&'static dyn Language> {
     }
 
     match extension {
-        "tsx" => Some(&TSX),
+        // A `.js` file may hold JSX, so all JavaScript takes the TSX grammar.
+        "tsx" | "js" | "jsx" | "mjs" | "cjs" => Some(&TSX),
         "ts" | "mts" | "cts" => Some(&TYPESCRIPT),
         _ => None,
     }
@@ -300,6 +305,40 @@ mod tests {
     const NAMES: &str = include_str!("../../../tests/fixtures/typescript/head/src/names.ts");
     const NOISE: &str = include_str!("../../../tests/fixtures/typescript/head/src/noise.ts");
     const CHAINS: &str = include_str!("../../../tests/fixtures/typescript/head/src/chains.ts");
+
+    #[test]
+    fn javascript_is_read_by_the_same_rules() {
+        const COMMONJS: &str =
+            include_str!("../../../tests/fixtures/javascript/head/src/commonjs.cjs");
+        const QUIRKS: &str = include_str!("../../../tests/fixtures/javascript/head/src/quirks.js");
+
+        let pairs = |functions: Vec<(String, String)>| -> Vec<String> {
+            functions
+                .into_iter()
+                .map(|(name, score)| format!("{name} {score}"))
+                .collect()
+        };
+        let policy =
+            Config::from_toml("side_effect_receivers = [\"logger\", \"console\"]\n").unwrap();
+
+        // A function assigned to `exports` or to a prototype has no name of its
+        // own: it takes the text of its line.
+        assert_eq!(
+            pairs(functions("commonjs.cjs", COMMONJS, &Config::default())),
+            [
+                "Queue 1",
+                "Queue.prototype.push 4",
+                "exports.read 10",
+                "module.exports 6",
+                "<anon> 3",
+            ]
+        );
+        // `a < b || b > c` in `compare` is a comparison, not a generic call.
+        assert_eq!(
+            pairs(functions("quirks.js", QUIRKS, &policy)),
+            ["noisy 2", "tagged 1", "old 15", "chained 7", "compare 2"]
+        );
+    }
 
     #[test]
     fn a_function_with_no_name_is_named_by_its_line() {

@@ -12,7 +12,7 @@ side_effect_receivers = ["logger", "log", "console", "metric", "metrics", "trace
 exclude = ['/migrations/', '/generated/', '\.gen\.', '/__snapshots__/']
 
 # Test files: left out of a report unless --include-tests is passed.
-tests = ['[._](spec|test)\b', '(^|/)(tests?|spec)/', '(^|/)test_']
+tests = ['[._](spec|test)\b', '(^|/)(__tests__|tests?|spec)/', '(^|/)test_']
 
 [weights]
 branch = 1        # if, ternary, switch or match (once, not per case)

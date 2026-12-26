@@ -1,0 +1,71 @@
+file               | ops | nested_ops | verdict
+-------------------+-----+------------+--------
+src/broken.js      | 2   | 3          | S
+src/commonjs.cjs   | 21  | 30         | S
+src/declarative.js | 3   | 3          | S
+src/esm.mjs        | 6   | 7          | S
+src/grown.js       | 7   | 15         | S
+src/names.js       | 9   | 9          | S
+src/panel.jsx      | 6   | 7          | S
+src/quirks.js      | 19  | 27         | S
+src/view.js        | 6   | 9          | S
+
+Top contributors per file:
+
+  src/broken.js
+    L4	return_statement	+2
+    L3	if_statement	+1
+
+  src/commonjs.cjs
+    L20	return_statement	+3
+    L10	throw_statement	+2
+    L18	return_statement	+2
+    L18	call_expression	+2
+    L19	catch_clause	+2
+
+  src/declarative.js
+    L2	builder-chain	+1
+    L9	assignment_expression	+1
+    L11	call_expression	+1
+
+  src/esm.mjs
+    L6	throw_statement	+2
+    L3	await_expression	+1
+    L5	if_statement	+1
+    L9	return_statement	+1
+    L9	call_expression	+1
+
+  src/grown.js
+    L7	augmented_assignment_expression	+3
+    L7	call_expression	+3
+    L9	call_expression	+3
+    L6	if_statement	+2
+    L8	if_statement	+2
+
+  src/names.js
+    L4	await_expression	+1
+    L11	return_statement	+1
+    L17	return_statement	+1
+    L21	return_statement	+1
+    L21	call_expression	+1
+
+  src/panel.jsx
+    L6	call_expression	+2
+    L2	call_expression	+1
+    L4	call_expression	+1
+    L5	if_statement	+1
+    L10	return_statement	+1
+
+  src/quirks.js
+    L21	update_expression	+3
+    L22	if_statement	+3
+    L26	augmented_assignment_expression	+3
+    L20	update_expression	+2
+    L21	for_statement	+2
+
+  src/view.js
+    L4	return_statement	+2
+    L10	call_expression	+2
+    L11	ternary_expression	+2
+    L3	if_statement	+1
+    L7	return_statement	+1

@@ -1,0 +1,10 @@
+| policy | diff | impact Δ | hotspots |
+|---|---:|---:|---:|
+| (defaults) | 112 M | +101 M | 0 |
+| light.toml | 61.4 S | +57.4 S | 0 |
+
+(defaults) hotspots:
+  (none)
+
+light.toml hotspots:
+  (none)

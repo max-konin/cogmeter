@@ -2,7 +2,7 @@
 
 cogmeter scores how much cognitive complexity a code change adds, per function, with a
 configurable policy. It is a Rust crate on tree-sitter. Languages: TypeScript
-(`.ts`, `.tsx`, `.mts`, `.cts`), Rust (`.rs`), Ruby (`.rb`, `.rake`) and Python (`.py`).
+(`.ts`, `.tsx`, `.mts`, `.cts`), JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`), Rust (`.rs`), Ruby (`.rb`, `.rake`) and Python (`.py`).
 
 Read `PDR.md` before design work: the problem, the metric model and how it differs from
 Sonar, the target architecture, the plan and the open questions. It is intent, not a
@@ -175,9 +175,13 @@ Sources, for questions the list does not answer:
 
 ## Scope
 
-- Not implemented: languages other than TypeScript, Rust, Ruby and Python, the neutral description between
+- Not implemented: languages other than TypeScript, JavaScript, Rust, Ruby and Python, the neutral description between
   language and metric (PDR layer 1), the CLI that installs skills, publishing to crates.io
   or npm. `PDR.md` describes intent; check the code before you rely on a sentence there.
+- JavaScript has no adapter of its own: `score/language/typescript.rs` reads it with
+  the TSX grammar and the same rules, and its fixtures are `tests/fixtures/javascript/`.
+  A function assigned to `exports` or to a prototype is named by its line
+  (`Queue.prototype.push`, `exports.read`).
 - Rust: `?` is free; a tuple struct or enum variant (`Some(x)`) is not a call; a method
   called with no arguments (`xs.iter()`, `s.to_owned()`) is not a call either; a macro
   is one call, and what it holds is read as tokens, since the grammar has no tree for

@@ -1,0 +1,4 @@
+# A second policy for `cogmeter compare`: linear code is free or cheap.
+[weights]
+call = 0
+assignment = 0.2
