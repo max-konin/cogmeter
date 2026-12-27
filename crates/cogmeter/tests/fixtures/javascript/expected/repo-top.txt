@@ -1,4 +1,4 @@
-9 files, 8 functions with nestedOps >= 5
+10 files, 8 functions with nestedOps >= 5
 
    15  src/grown.js:2  total
    15  src/quirks.js:17  old

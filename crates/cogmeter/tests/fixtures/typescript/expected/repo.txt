@@ -1,9 +1,10 @@
-24 files, 52 functions with nestedOps >= 0
+25 files, 55 functions with nestedOps >= 0
 
    98  src/heavy.ts:3  reconcile
    73  src/grown.ts:3  total
    18  src/control_flow.ts:37  loops
    15  src/control_flow.ts:2  branches
+   14  src/archive/mover.ts:4  sort
    13  src/control_flow.ts:18  errors
    12  src/chains.ts:15  nested
    10  src/basics.ts:12  nested
@@ -19,11 +20,13 @@
     6  src/say "hi"	now.ts:3  greet
     5  src/a.ts:7  "a | b"
     5  src/a.ts:11  "x --> y"
+    5  src/archive/mover.ts:24  restore
     5  src/quirks.ts:8  pick
     4  src/basics.ts:4  linear
     4  src/chains.ts:24  argument
     4  src/noise.ts:5  load
     4  src/prix-café.ts:2  price
+    3  src/archive/mover.ts:18  purge
     3  src/callbacks.ts:5  app.get("/users")
     3  src/noise.ts:15  run
     3  src/renamed.ts:10  extra
@@ -47,6 +50,3 @@
     0  src/names.ts:14  field
     0  src/names.ts:16  constructor
     0  src/names.ts:23  overloaded
-    0  src/names.ts:24  overloaded#1
-    0  src/names.ts:31  key
-    0  src/names.ts:32  other
