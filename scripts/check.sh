@@ -5,4 +5,10 @@ cd "$(dirname "$0")/.."
 
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+
+# CI passes --coverage: the tests run once, and `cargo llvm-cov report` reads the result.
+if [ "${1:-}" = "--coverage" ]; then
+  cargo llvm-cov --workspace --locked --no-report
+else
+  cargo test --workspace --locked
+fi

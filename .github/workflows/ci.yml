@@ -14,29 +14,23 @@ permissions:
   contents: read
 
 jobs:
+  # fmt, clippy and the tests, run once under coverage: a table of line coverage
+  # in the run summary and in one comment of the pull request, and a failure
+  # under the 98% that AGENTS.md asks for.
   check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # rustup reads rust-toolchain.toml and installs the pinned toolchain itself.
-      - uses: Swatinem/rust-cache@v2
-      - run: scripts/check.sh
-
-  # Line coverage of the tests: a table in the run summary and in one comment of
-  # the pull request, and a failure under the 98% that AGENTS.md asks for.
-  coverage:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
+      # rustup reads rust-toolchain.toml and installs the pinned toolchain itself.
       - run: rustup component add llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
-      - run: cargo llvm-cov --workspace --locked --no-report
+      - run: scripts/check.sh --coverage
       - name: Write the table
         run: |
           {

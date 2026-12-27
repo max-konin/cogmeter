@@ -17,8 +17,8 @@ description of what exists.
 - Git hooks live in `.githooks`; enable them once per clone with
   `git config core.hooksPath .githooks`. `pre-commit` formats the staged Rust files and runs
   clippy; `pre-push` runs `scripts/check.sh`. Do not bypass them with `--no-verify`.
-- CI (`.github/workflows/ci.yml`) runs `scripts/check.sh` on every pull request and on
-  `main`, and measures the coverage: a table in a comment of the pull request, and a
+- CI (`.github/workflows/ci.yml`) runs `scripts/check.sh --coverage` on every pull request
+  and on `main` — the same checks, with the tests run once under `cargo llvm-cov`: a table in a comment of the pull request, and a
   failure under 98% of lines. Dependabot (`.github/dependabot.yml`) opens grouped updates once a month; CI
   merges its patch and minor ones when the checks pass, a major one waits for a person.
 - The toolchain is pinned in `rust-toolchain.toml`, so rustfmt and clippy agree everywhere.
