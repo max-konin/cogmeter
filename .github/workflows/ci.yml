@@ -14,13 +14,42 @@ permissions:
   contents: read
 
 jobs:
+  # fmt, clippy and the tests, run once under coverage: a table of line coverage
+  # in the run summary and in one comment of the pull request, and a failure
+  # under the 98% that AGENTS.md asks for.
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
       # rustup reads rust-toolchain.toml and installs the pinned toolchain itself.
+      - run: rustup component add llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
-      - run: scripts/check.sh
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - run: scripts/check.sh --coverage
+      - name: Write the table
+        run: |
+          {
+            echo "### Coverage"
+            echo
+            echo "| file | lines | missed | cover |"
+            echo "|---|---:|---:|---:|"
+            cargo llvm-cov report --summary-only |
+              awk 'NR > 2 && !/^-/ { print "| " $1 " | " $8 " | " $9 " | " $10 " |" }'
+          } > coverage.md
+          cat coverage.md >> "$GITHUB_STEP_SUMMARY"
+      # The token of a pull request from a fork cannot write a comment.
+      - name: Comment on the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: gh pr comment "$PR_URL" --edit-last --create-if-none --body-file coverage.md
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+      - run: cargo llvm-cov report --summary-only --fail-under-lines 98
 
   # Dependabot's patch and minor updates merge themselves once `check` is green.
   # A major update waits for a person.
