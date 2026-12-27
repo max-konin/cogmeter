@@ -15,7 +15,7 @@ minijinja = { version = "3.1.0", features = ["serde"] }
 regex = "1.13.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
-toml = "0.8"
+toml = "1.2"
 tree-sitter = "0.27.2"
 tree-sitter-python = "0.25.0"
 tree-sitter-ruby = "0.23.1"
